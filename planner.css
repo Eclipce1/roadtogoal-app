@@ -1006,3 +1006,9 @@ button.agenda-text {
   .rt-tabs button {min-height:40px}
   button {touch-action:manipulation}
 }
+
+.start-tip {font-size:14px;color:var(--text-2);margin:8px 0 16px}
+.rt .start-tip button {color:var(--accent);padding:6px 0}
+.start-tip summary {padding-block:5px}
+.start-tip p {margin:4px 0 8px;line-height:1.45}
+.sync-wrap .sync-go {min-height:38px}

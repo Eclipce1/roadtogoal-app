@@ -11,9 +11,12 @@
 
 const Sync = (() => {
   const GITHUB = "https://api.github.com";
-  const FILE = "data.json";
-  const POLL_MS = 90 * 1000;
-  const DEBOUNCE_MS = 4000;
+  const newSpace = () => typeof lastData!=="undefined" && lastData?.workspace==="start-v1";
+  const coreFile = () => newSpace() ? "start-v1.json" : "data.json";
+  const nativeGit = () => typeof IN_DESKTOP!=="undefined" && IN_DESKTOP && newSpace() && cfg.transport==="git";
+  const connected = () => !!cfg.token || nativeGit();
+  const POLL_MS = 30 * 1000;
+  const DEBOUNCE_MS = 1600;
 
   let cfg = {}; // {token, repo, baseSha, lastSyncAt}
   const state = { syncing: false, error: "", at: 0 };
@@ -56,7 +59,16 @@ const Sync = (() => {
   }
 
   // what actually has to match between devices: not this device's settings or open goal
-  const fingerprint = (store) => stable({ ...store, settings: undefined, activeGoalId: undefined, fresh: undefined });
+  function shared(store) {
+    const {settings,activeGoalId,fresh,revision,...data}=store;
+    const board=data.planner?.["canvas-main"];
+    if(board){
+      const {camera,filters,fresh:unseen,...objects}=board;
+      data.planner={...data.planner,"canvas-main":objects};
+    }
+    return data;
+  }
+  const fingerprint = store => stable(shared(store));
 
   function utf8ToB64(text) {
     const bytes = new TextEncoder().encode(text);
@@ -110,6 +122,28 @@ const Sync = (() => {
     return pickNewer(a, b, (x) => x.updatedAt);
   }
 
+  function mergeBoard(left, right) {
+    const result = clone(pickNewer(left,right,x=>x.updatedAt));
+    const a=Planning.boardParts(left), b=Planning.boardParts(right);
+    result.changes={};
+    const keys=new Set([...Object.keys(left.changes||{}),...Object.keys(right.changes||{})]);
+    for(const part of Object.keys(a)){
+      for(const id of [...Object.keys(a[part]),...Object.keys(b[part])])keys.add(part+"/"+id);
+    }
+    const parts=Planning.boardParts();
+    for(const name of [...keys].sort()){
+      const at=name.indexOf("/"),part=name.slice(0,at),id=name.slice(at+1);
+      if(!Object.hasOwn(parts,part)||!id||id==="__proto__")continue;
+      const version=(board,values)=>board.changes?.[name] ?? (Object.hasOwn(values,id)?board.updatedAt||0:-1);
+      const ta=version(left,a[part]),tb=version(right,b[part]);
+      const first=ta===tb?(stable(a[part][id])||"")>=(stable(b[part][id])||""):ta>tb;
+      const source=first?a[part]:b[part];
+      if(Object.hasOwn(source,id))parts[part][id]=clone(source[id]);
+      result.changes[name]=Math.max(ta,tb);
+    }
+    for(const part of ["groups","links","notes","hidden"])parts[part]=Object.values(parts[part]);
+    return {...result,...parts,camera:left.camera||null,...(left.filters ? {filters:left.filters} : {}),fresh:left.fresh||[]};
+  }
   function mergeStores(local, remote) {
     const out = clone(local);
     delete out.fresh;
@@ -136,6 +170,9 @@ const Sync = (() => {
     const order = [];
     for (const g of [...first.goals, ...second.goals]) if (byId.has(g.id) && !order.includes(g.id)) order.push(g.id);
     out.goals = order.map((id) => clone(byId.get(id)));
+    if(out.goals.some(g=>!g.emptySlot))out.goals=out.goals.filter(g=>!g.emptySlot);
+    if (!out.goals.length && local.workspace==="start-v1")
+      out.goals=[{id:1,emptySlot:true,mainGoal:"",subGoals:[],woop:{},checkins:[],reviews:[],log:{},relapses:[],updatedAt:0,createdAt:todayISO()}];
     if (!out.goals.length) out.goals = clone(local.goals); // never end up with nothing
     out.deletedGoals = tomb;
     out.orderAt = Math.max(num(local.orderAt), num(remote.orderAt));
@@ -178,7 +215,8 @@ const Sync = (() => {
     out.planner = {...local.planner};
     for (const [key,x] of Object.entries(remote.planner || {})) {
       const mine=out.planner[key];
-      out.planner[key] = mine ? pickNewer(mine,x,y=>y.updatedAt) : clone(x);
+      out.planner[key] = mine && key==="canvas-main" ? mergeBoard(mine,x) :
+        mine ? pickNewer(mine,x,y=>y.updatedAt) : clone(x);
     }
     // A changed task has its own timestamp. Preserve independent edits to
     // the same day and resolve concurrent moves to a single destination.
@@ -217,7 +255,7 @@ const Sync = (() => {
   /* ---------- photos live outside the main file ---------- */
 
   async function externalize(store) {
-    const core = clone(store);
+    const core = clone(shared(store));
     // what each device keeps for itself never goes to the cloud
     delete core.settings;
     delete core.activeGoalId;
@@ -256,7 +294,8 @@ const Sync = (() => {
         for (const im of step.images) {
           if (!im.src && im.ref) {
             im.src = index.get(im.ref) || (await fetchBlob(im.ref));
-            if (im.src) hashOf.set(im.src, im.ref);
+            if (!im.src) throw new SyncError("Фото недоступно. Синхронизация отложена без потери данных.");
+            hashOf.set(im.src, im.ref);
           }
           delete im.ref;
           if (im.src) kept.push(im);
@@ -273,9 +312,18 @@ const Sync = (() => {
   class Conflict extends Error {}
 
   async function call(method, path, body, accept, extraHeaders) {
+    if (nativeGit()) {
+      // Network waits must not block the serialized local writes in app.js.
+      const result=await (await apiReady).sync_git(method,path,body||null);
+      if(result.error)throw new SyncError(result.error);
+      return {status:result.status,ok:result.status===200,headers:{get:()=>null},
+        json:async()=>result.data,text:async()=>result.data};
+    }
+    const endpoint=GITHUB+"/repos/"+cfg.repo+(path===null?"":"/contents/"+path);
     let res;
     try {
-      res = await fetch(`${cfg.apiBase || GITHUB}/repos/${cfg.repo}/contents/${path}`, {
+      res = await fetch(endpoint, {
+        redirect:"error",
         method,
         headers: {
           Authorization: `Bearer ${cfg.token}`,
@@ -298,13 +346,24 @@ const Sync = (() => {
     return res;
   }
 
+  async function verifyPrivate(){
+    if(nativeGit())return;
+    if(!/^[\w.-]+\/[\w.-]+$/.test(cfg.repo)) throw new SyncError("Проверьте название репозитория.");
+    const result=await call("GET",null);
+    if(!result.ok)throw new SyncError("Нет доступа к приватному репозиторию. Проверьте его имя и токен.");
+    const info=await result.json();
+    if(info.private!==true || info.full_name?.toLowerCase()!==cfg.repo.toLowerCase())
+      throw new SyncError("Синхронизация разрешена только с приватным репозиторием.");
+    if(info.permissions?.push===false)throw new SyncError("Нет доступа на запись.");
+  }
+
   async function fetchBlob(ref) {
     const res = await call("GET", `blobs/${ref}.txt`, null, "application/vnd.github.raw+json");
     return res.ok ? await res.text() : "";
   }
 
   async function getCore() {
-    const res = await call("GET", FILE, null, null, remoteCache && remoteCache.etag ? { "If-None-Match": remoteCache.etag } : null);
+    const res = await call("GET", coreFile(), null, null, remoteCache && remoteCache.etag ? { "If-None-Match": remoteCache.etag } : null);
     if (res.status === 304 && remoteCache) return remoteCache;
     if (res.status === 404) return null;
     if (!res.ok) throw new SyncError(`GitHub ответил ошибкой ${res.status}`);
@@ -312,7 +371,7 @@ const Sync = (() => {
     let text;
     if (json.content) text = b64ToUtf8(json.content);
     else {
-      const raw = await call("GET", FILE, null, "application/vnd.github.raw+json");
+      const raw = await call("GET", coreFile(), null, "application/vnd.github.raw+json");
       text = await raw.text();
     }
     remoteCache = { etag: res.headers.get("etag") || "", sha: json.sha, core: JSON.parse(text) };
@@ -339,7 +398,7 @@ const Sync = (() => {
 
   // a file attached on another device is fetched when it is opened, not on every sync
   async function fetchFile(id) {
-    if (!cfg.token) return "";
+    if (!connected()) return "";
     try {
       const res = await call("GET", `blobs/${id}.txt`, null, "application/vnd.github.raw+json");
       return res.ok ? await res.text() : "";
@@ -349,7 +408,9 @@ const Sync = (() => {
   }
 
   async function push(store, sha) {
+    await verifyPrivate();
     const { core, blobs } = await externalize(store);
+    if(newSpace() !== (core.workspace==="start-v1"))throw new SyncError("Пространство изменилось. Откройте приложение заново.");
     const fileIds = taskFileIds(store);
     if (blobs.size || fileIds.length) {
       const have = await listBlobs();
@@ -372,7 +433,7 @@ const Sync = (() => {
         }
       }
     }
-    const newSha = await putFile(FILE, JSON.stringify(core), sha, "sync " + new Date().toISOString());
+    const newSha = await putFile(coreFile(), JSON.stringify(core), sha, "sync " + new Date().toISOString());
     remoteCache = null; // our own write changed the file; re-read next time
     return newSha;
   }
@@ -395,12 +456,15 @@ const Sync = (() => {
 
   async function round() {
     const remote = await getCore();
+    if(remote && newSpace() !== (remote.core?.workspace==="start-v1"))
+      throw new SyncError("Данные другого пространства. Синхронизация остановлена.");
     const local = await api.export_store();
     const isFresh = !!local.fresh;
 
     if (!remote) {
       // nothing in the cloud yet: the first device to connect puts its data there
-      if (isFresh) throw new SyncError("В облаке пока пусто, а здесь только пример. Сначала подключи устройство со своими целями.");
+      if (cfg.baseSha) throw new SyncError("Облачный файл не найден. Автоматическая замена отключена.");
+      if (isFresh && !newSpace()) throw new SyncError("В облаке пока пусто, а здесь только пример. Сначала подключи устройство со своими целями.");
       const sha = await push(local, null);
       cfg = { ...cfg, baseSha: sha };
       lastFp = fingerprint(local);
@@ -413,7 +477,7 @@ const Sync = (() => {
     let merged;
     if (isFresh) {
       merged = remoteStore; // the phone's demo goal is not data: take the real thing as it is
-    } else if (!cfg.baseSha && typeof confirmDialog === "function" && LOCAL_MODE && !PREVIEW) {
+    } else if (!newSpace() && !cfg.baseSha && typeof confirmDialog === "function" && LOCAL_MODE && !PREVIEW) {
       const ok = await confirmDialog({
         title: "Заменить цели на телефоне?",
         text: "На телефоне уже есть свои цели. Если подключить синхронизацию, они заменятся данными с компьютера (копия останется на телефоне).",
@@ -428,26 +492,25 @@ const Sync = (() => {
 
     // Changes from the other device wait while the user is in the middle of editing;
     // pushing our own side never has to wait.
-    let deferred = false;
+
     if (fingerprint(await api.export_store()) !== fingerprint(local)) {
       schedule(1500);
-      return;
+      return false;
     }
     if (fingerprint(merged) !== fingerprint(local)) {
-      if (busy()) deferred = true;
-      else await applyImport(merged);
+      if (busy()) {schedule(1800);return false;}
+      await applyImport(merged);
     }
 
     let sha = remote.sha;
     if (fingerprint(merged) !== fingerprint(remoteStore)) sha = await push(merged, remote.sha);
     cfg = { ...cfg, baseSha: sha };
     // measured after the import: the store may have tidied the data on its way in
-    lastFp = deferred ? "" : fingerprint(merged);
-    if (deferred) schedule(5000);
+    lastFp = fingerprint(merged);
   }
 
   async function syncNow() {
-    if (!cfg.token) return;
+    if (!connected()) return;
     if (running) {
       again = true;
       return;
@@ -458,7 +521,7 @@ const Sync = (() => {
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
-          await round();
+          if(await round()===false)break;
           state.error = "";
           state.at = Date.now();
           cfg = { ...cfg, lastSyncAt: state.at };
@@ -481,7 +544,7 @@ const Sync = (() => {
       if (again) {
         again = false;
         schedule(500);
-      } else if (state.error && cfg.token && !/Токен|Нет доступа/.test(state.error)) {
+      } else if (state.error && connected() && !/Токен|Нет доступа/.test(state.error)) {
         // a dropped connection should heal by itself, not wait for the next poll or a tap
         retryMs = Math.min(retryMs * 2, 120000);
         schedule(retryMs);
@@ -502,12 +565,13 @@ const Sync = (() => {
 
   function controlHtml() {
     if (typeof Auth !== "undefined" && Auth.enabled()) return ""; // accounts replace the GitHub link
-    const on = !!cfg.token;
+    const on = connected();
     let body;
     if (!on) {
       body = `
         <div class="remind-row"><span>Связать телефон и компьютер</span></div>
         <p class="remind-note">Цели хранятся в твоём приватном репозитории GitHub и подтягиваются на оба устройства. Вставь токен доступа — один раз на каждом устройстве.</p>
+        ${newSpace() && LOCAL_MODE && localStorage.getItem("roadtogoal_sync") ? '<button type="button" class="sync-go" data-act="sync-use">Использовать подключение этого устройства</button><p class="remind-note">Только доступ к GitHub. Старые записи останутся отдельно.</p>' : ""}
         <input type="text" class="sync-repo" placeholder="Репозиторий: ваш-логин/roadtogoal-data" autocomplete="off" autocapitalize="off" spellcheck="false" />
         <input type="password" class="sync-token" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false" />
         <button type="button" class="sync-go" data-act="sync-connect">Подключить</button>
@@ -539,7 +603,14 @@ const Sync = (() => {
       </div>`;
   }
 
+  function statusText() {
+    if (!connected())return "Подключить синхронизацию";
+    if(state.syncing)return "Синхронизация…";
+    if(state.error)return "Проверить синхронизацию";
+    return state.at ? "Синхронизировано в "+hhmm(state.at) : "Ожидание синхронизации";
+  }
   function refreshUi() {
+    document.querySelectorAll("[data-sync-state]").forEach(el=>el.textContent=statusText());
     const wrap = document.querySelector(".sync-wrap");
     if (!wrap) return;
     const open = wrap.classList.contains("open");
@@ -566,16 +637,14 @@ const Sync = (() => {
     const repo = repoInput ? repoInput.value.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "") : "";
     if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return showMsg("Укажи репозиторий в виде «логин/название».");
     if (!token) return showMsg("Вставь токен.");
-    cfg = { token, repo, baseSha: "", lastSyncAt: 0, ...(cfg.apiBase ? { apiBase: cfg.apiBase } : {}) };
+    cfg = { token, repo, baseSha: "", lastSyncAt: 0 };
     showMsg("");
     remoteCache = null;
     lastFp = "";
     state.error = "";
     // check the token before saving it: the repo's folder listing needs read access
     try {
-      const res = await call("GET", "");
-      if (res.status === 404) throw new SyncError(`Репозиторий ${cfg.repo} не найден или у токена нет к нему доступа.`);
-      if (!res.ok) throw new SyncError(`GitHub ответил ошибкой ${res.status}`);
+      await verifyPrivate();
     } catch (e) {
       cfg = {};
       return showMsg(e instanceof SyncError ? e.message : "Не получилось проверить токен.");
@@ -596,6 +665,8 @@ const Sync = (() => {
   }
 
   async function disconnect() {
+    if (running) return showMsg("Дождитесь окончания синхронизации.");
+    if (!confirm("Отключить синхронизацию на этом устройстве? Записи сохранятся.")) return;
     cfg = {};
     remoteCache = null;
     lastFp = "";
@@ -605,10 +676,23 @@ const Sync = (() => {
   }
 
   document.addEventListener("click", (e) => {
+    if(e.target.closest("[data-start-sync]")){
+      settingsFrom=goalsSection;
+      settingsTab="sync";
+      openGoals("settings");
+      document.querySelector(".sync-wrap")?.classList.add("open");
+      return;
+    }
     const el = e.target.closest("[data-act^='sync-']");
     if (!el) return;
     const act = el.dataset.act;
     if (act === "sync-open") el.closest(".remind-wrap").classList.toggle("open");
+    else if (act === "sync-use" && newSpace() && LOCAL_MODE) {
+      const previous=JSON.parse(localStorage.getItem("roadtogoal_sync")||"{}");
+      document.querySelector(".sync-token").value=previous.token||"";
+      document.querySelector(".sync-repo").value=previous.repo||"";
+      connect();
+    }
     else if (act === "sync-connect") connect();
     else if (act === "sync-now") syncNow();
     else if (act === "sync-off") disconnect();
@@ -617,26 +701,28 @@ const Sync = (() => {
   /* ---------- when to sync ---------- */
 
   function touch() {
-    if (cfg.token) schedule(DEBOUNCE_MS);
+    if (connected()) schedule(DEBOUNCE_MS);
   }
 
   let bound = false;
   function bindTriggers() {
     if (bound) return;
     bound = true;
-    setInterval(() => cfg.token && document.visibilityState === "visible" && syncNow(), POLL_MS);
+    setInterval(() => connected() && document.visibilityState === "visible" && syncNow(), POLL_MS);
     document.addEventListener("visibilitychange", () => {
-      if (!cfg.token) return;
+      if (!connected()) return;
       if (document.visibilityState === "visible") schedule(500);
       else syncNow(); // best effort before the phone puts the app to sleep
     });
-    window.addEventListener("focus", () => cfg.token && schedule(500));
+    window.addEventListener("focus", () => connected() && schedule(500));
+    window.addEventListener("online", () => connected() && schedule(250));
   }
 
   async function start() {
+    if (PREVIEW) return;
     cfg = (await api.get_sync_config()) || {};
     refreshUi();
-    if (!cfg.token) return;
+    if (!connected()) return;
     state.at = cfg.lastSyncAt || 0;
     bindTriggers();
     schedule(1500);
@@ -644,12 +730,12 @@ const Sync = (() => {
 
   // opens the connection window by itself, for a phone that has nothing of its own yet
   function openSetup() {
-    if (cfg.token) return;
+    if (connected()) return;
     setTimeout(() => {
       const wrap = document.querySelector(".sync-wrap");
       if (wrap) wrap.classList.add("open");
     }, 350);
   }
 
-  return { start, touch, syncNow, openSetup, controlHtml, mergeStores, fingerprint, fetchFile };
+  return { statusText, start, touch, syncNow, openSetup, controlHtml, mergeStores, fingerprint, fetchFile };
 })();

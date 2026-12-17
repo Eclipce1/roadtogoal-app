@@ -127,6 +127,7 @@ const Board = (() => {
       const result = await P.commit("save", clone(state));
       knownRevision = result.revision;
       stamp = result.planner["canvas-main"].updatedAt;
+      state.changes = result.planner["canvas-main"].changes;
       if (v === version) dirty = false;
     } catch (e) {
       error(e);
@@ -140,7 +141,7 @@ const Board = (() => {
     root = el;
     world = $(".bc-world");
     const stored = lastData.planner["canvas-main"];
-    if (!state || (!busy() && stamp !== stored?.updatedAt)) {
+    if (!state || !busy()) {
       state = { ...base(), ...clone(stored || {}) };
       stamp = stored?.updatedAt;
       undo = [];
@@ -251,12 +252,13 @@ const Board = (() => {
     if (!root) return;
     const stored = lastData.planner["canvas-main"];
     // A restore or an incoming sync invalidates day snapshots held for undo.
-    if (!busy() && knownRevision !== lastData.revision) {
+    const externalChange = !busy() && knownRevision !== lastData.revision;
+    if (externalChange) {
       knownRevision = lastData.revision;
       undo = [];
       redo = [];
     }
-    if (!busy() && stored?.updatedAt !== stamp) {
+    if (externalChange || (!busy() && stored?.updatedAt !== stamp)) {
       state = { ...base(), ...clone(stored || {}) };
       stamp = stored?.updatedAt;
       undo = [];

@@ -6,12 +6,19 @@ const PREVIEW = new URLSearchParams(location.search).has("preview");
 // a phone, an installed home-screen app) the same screens run on data kept in the browser.
 const IN_DESKTOP = !!(window.chrome && window.chrome.webview) || !!window.pywebview;
 const LOCAL_MODE = PREVIEW || !IN_DESKTOP;
+const START_WEB = !PREVIEW && !IN_DESKTOP && (() => {
+  const request = new URLSearchParams(location.search).get("start");
+  if (request === "1" || request === "0") localStorage.setItem("rtg_workspace", request);
+  return localStorage.getItem("rtg_workspace") === "1";
+})();
 // reminders and autostart are Windows features: hidden wherever the app isn't the Windows one
 if (LOCAL_MODE) document.body.classList.add("local");
 
 function previewApi() {
   // mirrors main.py: several goals, every call acts on the active one
-  const KEY = PREVIEW ? "roadtogoal_preview_v2" : "roadtogoal_local_v1";
+  const KEY = PREVIEW ? "roadtogoal_preview_v2" : START_WEB ? "roadtogoal_start_v1" : "roadtogoal_local_v1";
+  const SYNC_KEY = PREVIEW ? "rtg_preview_sync" : START_WEB ? "rtg_start_sync" : "roadtogoal_sync";
+  const slot = () => newGoal(1, { mainGoal:"", emptySlot:true });
   const today = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -53,6 +60,9 @@ function previewApi() {
   const readStore = () => {
     const raw = JSON.parse(localStorage.getItem(KEY) || "null");
     if (raw && raw.goals && raw.goals.length) return withSyncFields(raw);
+    if (START_WEB) return withSyncFields({
+      workspace:"start-v1",fresh:true,activeGoalId:1,goals:[slot()],planner:{}
+    });
     // "fresh" marks this demo goal as nothing of the user's own: syncing replaces it
     // with the real data instead of merging it in or pushing it anywhere
     return withSyncFields({
@@ -104,7 +114,7 @@ function previewApi() {
   // a copy that shares the (immutable) strings: photos are not duplicated byte by byte
   const filesDb = (mode, fn) =>
     new Promise((resolve, reject) => {
-      const open = indexedDB.open("roadtogoal_files", 1);
+      const open = indexedDB.open(START_WEB ? "rtg_start_files" : PREVIEW ? "rtg_preview_files" : "roadtogoal_files", 1);
       open.onupgradeneeded = () => open.result.createObjectStore("files");
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
@@ -143,10 +153,11 @@ function previewApi() {
     const g = st.goals.find((x) => x.id === st.activeGoalId);
     return {
       ...copy(g),
+      workspace: START_WEB ? "start-v1" : "",
       activeGoalId: st.activeGoalId,
       fresh: !!st.fresh,
       settings: settingsOf(st),
-      goals: st.goals.map((x) => ({
+      goals: st.goals.filter(x=>!x.emptySlot).map((x) => ({
         id: x.id,
         mainGoal: x.mainGoal, details: copy(x.details || {}), updatedAt: x.updatedAt,
         deadline: x.deadline,
@@ -218,6 +229,7 @@ function previewApi() {
       edit((st) => {
         // 100000+ keeps ids made on a phone clear of the ones made on the computer
         const id = Math.max(100000, ...Object.keys(st.deletedGoals), ...st.goals.map((x) => x.id)) + 1;
+        st.goals = st.goals.filter(x=>!x.emptySlot);
         st.goals.push(newGoal(id, { updatedAt: Date.now() }));
         st.activeGoalId = id;
         st.orderAt = Date.now();
@@ -226,7 +238,7 @@ function previewApi() {
       edit((st) => {
         st.goals = st.goals.filter((x) => x.id !== id);
         st.deletedGoals[String(id)] = st.orderAt = Date.now();
-        if (!st.goals.length) st.goals = [newGoal(Math.max(...Object.keys(st.deletedGoals))+1, { updatedAt: Date.now() })];
+        if (!st.goals.length) st.goals = START_WEB ? [slot()] : [newGoal(Math.max(...Object.keys(st.deletedGoals))+1, { updatedAt: Date.now() })];
         if (!st.goals.some((x) => x.id === st.activeGoalId)) st.activeGoalId = st.goals[0].id;
       }),
     move_goal: async (id, delta) =>
@@ -362,15 +374,15 @@ function previewApi() {
       revision++;
       return view(st);
     },
-    get_sync_config: async () => JSON.parse(localStorage.getItem("roadtogoal_sync") || "{}"),
+    get_sync_config: async () => JSON.parse(localStorage.getItem(SYNC_KEY) || "{}"),
     set_sync_config: async (cfg) => {
       if (cfg) {
         const keep = {};
-        ["token", "repo", "baseSha", "lastSyncAt", "apiBase"].forEach((k) => k in cfg && (keep[k] = cfg[k]));
-        localStorage.setItem("roadtogoal_sync", JSON.stringify(keep));
+        ["token", "repo", "baseSha", "lastSyncAt"].forEach((k) => k in cfg && (keep[k] = cfg[k]));
+        localStorage.setItem(SYNC_KEY, JSON.stringify(keep));
         return keep;
       }
-      localStorage.removeItem("roadtogoal_sync");
+      localStorage.removeItem(SYNC_KEY);
       return {};
     },
     set_main_goal: async (title) => change((g) => (g.mainGoal = title)),
@@ -469,6 +481,7 @@ function previewApi() {
         let g = st.goals.find(x => x.id === f.id);
         if (!g && f.create) {
           g = newGoal(f.id);
+          if(st.goals[0]?.emptySlot){st.goals=[];st.activeGoalId=f.id;}
           st.goals.push(g);
           st.orderAt = now;
         } else if (!g || g.updatedAt !== f.updatedAt) throw Error("Цель изменилась");

@@ -195,6 +195,11 @@ const Planner = (() => {
         ),
       ) +
       `<div class="rt-layout"><div><form class="rt-focus" data-focus="${d}"><label>Фокус дня<input name="text" placeholder="Что сегодня важнее всего?" value="${h(focus)}"></label><button>Сохранить</button></form>
+ ${lastData.workspace==="start-v1" ? `<div class="start-tip">
+ <button type="button" data-start-sync>Новый старт · <span data-sync-state>${Sync.statusText()}</span></button>
+ <details ${!tasks().length && !goals().length && !projects().length && !ideas().length ? "open" : ""}><summary>Как начать за минуту</summary>
+ <p>Запиши одно конкретное дело в поле ниже. Звёздочкой выдели до трёх главных дел.</p>
+ <p>Мысли отправляй в «Идеи». Когда понадобится несколько шагов, создай проект. Вечером отметь сделанное и перенеси остальное.</p></details></div>` : ""}
  ${lastData.localCopy ? "<small>Отдельная локальная копия · без связи с основной папкой</small>" : ""}
  <div class="rt-meter">${bar(now.length ? (100 * done) / now.length : 0)}<b>${done} из ${now.length}</b></div>
  ${quick()}<h2>Главное <small>${main.length} / 3</small></h2>${list(main, "Выберите до трёх задач звёздочкой рядом с названием.")}
@@ -1091,7 +1096,8 @@ ${btn("backup", "Создать копию", "", "primary")}${btn("recover", "В
       else alert("Копия сохранена в " + (await api.make_backup()));
       return;
     }
-    if ((await api.get_sync_config())?.token) throw Error("Сначала отключите синхронизацию");
+    const connection = await api.get_sync_config();
+    if (connection?.token || connection?.transport === "git") throw Error("Сначала отключите синхронизацию");
     if (!confirm("Заменить текущие данные выбранной копией? Настройки устройства сохранятся.")) return;
     if (LOCAL_MODE) {
       const input = document.createElement("input");

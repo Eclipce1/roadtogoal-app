@@ -29,6 +29,11 @@ function openGoals(section) {
 }
 
 function closeGoals() {
+  if (lastData?.workspace==="start-v1" && !lastData.goals.length) {
+    openGoals("goals");
+    Planner.flash("Создай первую цель, чтобы открыть дорожку");
+    return;
+  }
   Board.leave();
   goalsEl.classList.remove("open");
   rememberTab("road");
@@ -271,7 +276,11 @@ function settingsBodyHtml(tab) {
       : typeof Sync !== "undefined"
         ? settingsRowHtml("Синхронизация", "Телефон и компьютер", Sync.controlHtml())
         : "";
-    return `<div class="set-block">${row}</div>`;
+    const space = LOCAL_MODE && !PREVIEW
+      ? settingsRowHtml("Пространство", "Данные хранятся отдельно",
+          `<a class="btn" href="./index.html?start=${START_WEB ? 0 : 1}">${START_WEB ? "Прежняя версия" : "Новый старт"}</a>`)
+      : "";
+    return `<div class="set-block">${row}${space}</div>`;
   }
   return `<div class="set-block">
     ${settingsRowHtml("RoadToGoal", "Дорожка к цели: шаг за шагом, без спешки", "")}

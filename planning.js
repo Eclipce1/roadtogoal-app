@@ -41,6 +41,27 @@ const Planning = (() => {
       next: units.find((x) => !x.done),
     };
   }
+  // Version individual board objects. Keep timestamps for removed keys as tombstones.
+  function boardParts(board = {}) {
+    const index = (list, key) => Object.fromEntries((list || []).map(x => [key(x), x]));
+    return {
+      coords: board.coords || {}, labels: board.labels || {}, anchors: board.anchors || {},
+      notes: index(board.notes,x=>x.id), groups:index(board.groups,x=>x.id),
+      links:index(board.links,x=>x.a+":"+x.b), hidden:index(board.hidden,x=>x)
+    };
+  }
+  function boardChanges(old, next, now) {
+    const before = boardParts(old), after = boardParts(next);
+    const changes = {...old?.changes};
+    for (const [part,items] of Object.entries(after)) {
+      for (const k of new Set([...Object.keys(before[part]),...Object.keys(items)])) {
+        const name = part+"/"+k;
+        if (JSON.stringify(items[k]) !== JSON.stringify(before[part][k])) changes[name] = now;
+        else if (!(name in changes)) changes[name] = old?.updatedAt || 0;
+      }
+    }
+    return changes;
+  }
   function change(data, action, item, today = todayISO(), now = Date.now(), source = null) {
     const planner = { ...data.planner },
       days = {};
@@ -49,7 +70,11 @@ const Planning = (() => {
     const tasks = rows(data);
     function write(x) {
       const key = x.kind + "-" + x.id;
-      planner[key] = { ...x, updatedAt: now };
+      if (x.kind === "canvas") {
+        const changes = boardChanges(planner[key], x, now);
+        const updatedAt = Math.max(planner[key]?.updatedAt || 0, ...Object.values(changes));
+        planner[key] = { ...x, changes, updatedAt };
+      } else planner[key] = { ...x, updatedAt: now };
     }
     function save(t, old) {
       if (old?.day) days[old.day] = bucket(old.day).filter((x) => x.id !== old.id);
@@ -151,6 +176,7 @@ const Planning = (() => {
   const task = (day, id) => ({ kind: "task", id, from: day });
   return {
     change,
+    boardParts,
     rows,
     records,
     id,

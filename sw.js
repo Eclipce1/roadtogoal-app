@@ -1,12 +1,12 @@
 // Keeps the app opening with no connection. Network first, so a new version
 // always wins when there is a connection; the cache is only the fallback.
-const CACHE = "roadtogoal-shell-v12";
+const CACHE = "roadtogoal-shell-v14";
 const SHELL = [
   "./",
   "./index.html",
   "./canvas.js","./canvas-model.js","./canvas.css",
   "./style.css", "./planning.js", "./planner.js", "./planner.css",
-  "./manifest.webmanifest",
+  "./manifest.webmanifest","./start.webmanifest",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
