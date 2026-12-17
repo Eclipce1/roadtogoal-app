@@ -69,6 +69,7 @@ function agendaCalendarHtml() {
   const total = new Date(y, m, 0).getDate();
 
   const cells = [];
+  const due = Planner.deadlineDates();
   for (let i = 0; i < lead; i++) cells.push('<i class="cal-blank"></i>');
   for (let d = 1; d <= total; d++) {
     const iso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -76,7 +77,7 @@ function agendaCalendarHtml() {
     const done = items.filter((it) => it.done).length;
     const mark = agendaMark(iso);
     const cls = [
-      "cal-day",
+      "cal-day", due.has(iso) ? "rt-due" : "",
       iso === agendaDay ? "on" : "",
       iso === today ? "is-today" : "",
       items.length ? "has-items" : "",
@@ -230,8 +231,8 @@ function agendaChartHtml() {
       <svg viewBox="0 0 ${CH.w} ${CH.h}" role="img" aria-label="Счёт выполнения плана за две недели: ${signed(last.score)}">
         <defs>
           <linearGradient id="chartFade" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.22" />
-            <stop offset="100%" stop-color="#7dd3fc" stop-opacity="0" />
+            <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="var(--accent)" stop-opacity="0" />
           </linearGradient>
         </defs>
         <line class="chart-grid" x1="${CH.left}" y1="${CH.h - CH.bottom}" x2="${CH.w - CH.right}" y2="${CH.h - CH.bottom}" />
@@ -291,7 +292,7 @@ function agendaDayPanelHtml() {
         <div class="agenda-item${it.done ? " done" : ""}" data-id="${it.id}" draggable="true">
           <span class="agenda-grip" title="Перетащи, чтобы поменять порядок">⠿</span>
           <button type="button" class="agenda-check" data-act="agenda-toggle" title="${it.done ? "Снять отметку" : "Готово"}">${it.done ? "✓" : ""}</button>
-          <div class="agenda-text">${escapeHtml(it.text)}</div>
+          <button type="button" class="agenda-text" data-rt="task" data-key="${it.id}">${escapeHtml([it.time,it.text].filter(Boolean).join(" · "))}</button>
           <button type="button" class="agenda-del" data-act="agenda-remove" title="Удалить">✕</button>
         </div>`
         )
@@ -324,6 +325,7 @@ function agendaDayPanelHtml() {
           : `<button type="button" class="mark-add" data-act="agenda-mark">☆ Отметить важным днём</button>`
       }
 
+      ${Planner.deadlines(agendaDay)}
       <div class="agenda-list">${list}</div>
       <div class="agenda-new-row">
         <input class="agenda-new" placeholder="+ добавить пункт ${agendaForPhrase(agendaDay)}" />
@@ -420,7 +422,7 @@ function agendaSideHtml() {
     <div class="agenda-side">
       ${streak ? `<div class="side-line">Серия: ${streak} ${plural(streak, "день", "дня", "дней")}</div>` : ""}
       <div class="side-line">${month} · неделя ${w.n} из ${w.of}</div>
-      <details class="cal-fold">
+      <details class="cal-fold" open>
         <summary>Календарь месяца</summary>
         ${agendaCalendarHtml()}
       </details>
@@ -435,7 +437,7 @@ function agendaMainHtml() {
   return `
     <div class="goals-top agenda-top">
       <div class="agenda-heading">
-        <div class="goals-title">Планирование</div>
+        <div class="goals-title">Календарь</div>
         <div class="goals-sub">Что сделать, чтобы не забыть</div>
       </div>
       <div class="goals-tools">
@@ -462,6 +464,7 @@ function agendaMainHtml() {
       </div>
     </div>
     <div class="agenda-body">
+      ${Planner.calendarTabs()}
       ${agendaWeekHtml()}
       <div class="agenda-cols">
         <div class="agenda-main">
@@ -527,7 +530,7 @@ goalsPanel.addEventListener("click", async (e) => {
   } else if (act === "agenda-week") {
     selectAgendaDay(shiftISO(agendaDay, 7 * +el.dataset.delta));
   } else if (act === "feed-toggle") {
-    lastData = await api.toggle_plan_item(el.dataset.day, +el.dataset.id);
+    lastData = await Planning.toggle_plan_item(el.dataset.day, +el.dataset.id);
     renderGoals();
   } else if (act === "agenda-month") {
     agendaMonth = shiftMonth(agendaMonth, +el.dataset.delta);
@@ -548,10 +551,10 @@ goalsPanel.addEventListener("click", async (e) => {
     const id = +row.dataset.id;
     if (act === "agenda-toggle") {
       const wasDone = row.classList.contains("done");
-      lastData = await api.toggle_plan_item(agendaDay, id);
+      lastData = await Planning.toggle_plan_item(agendaDay, id);
       if (!wasDone) tone(659.25, 0, { volume: 0.035, decay: 0.35 });
     } else {
-      lastData = await api.delete_plan_item(agendaDay, id);
+      lastData = await Planning.delete_plan_item(agendaDay, id);
     }
     renderGoals();
   }
@@ -561,8 +564,10 @@ async function submitAgendaItem() {
   const input = goalsPanel.querySelector(".agenda-new");
   const text = input ? input.value.trim() : "";
   if (!text) return;
-  input.value = "";
-  lastData = await api.add_plan_item(agendaDay, text);
+  if(input.readOnly)return;
+  input.readOnly=true;
+  try { lastData = await Planning.add_plan_item(agendaDay, text); }
+  finally { input.readOnly=false; }
   renderGoals();
   // stay in the field, so several items can go in one after another
   const fresh = goalsPanel.querySelector(".agenda-new");
@@ -662,7 +667,7 @@ async function moveAgendaItem(itemId, targetId, before) {
   if (!before) toIdx += 1;
   items.splice(toIdx, 0, moved);
 
-  lastData = await api.reorder_plan(agendaDay, items.map((it) => it.id));
+  lastData = await Planning.reorder_plan(agendaDay, items.map((it) => it.id));
   renderGoals();
 }
 
@@ -719,7 +724,7 @@ function hoverCalendar(spot) {
 
 async function moveAgendaItemToDay(itemId, day) {
   if (!day || day === agendaDay) return;
-  lastData = await api.move_plan_item(agendaDay, itemId, day);
+  lastData = await Planning.move_plan_item(agendaDay, itemId, day);
   renderGoals();
 }
 

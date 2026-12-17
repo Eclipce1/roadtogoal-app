@@ -1,0 +1,1008 @@
+﻿/* Daily workspace. The road retains its full width and collapsible rail. */
+:root {
+  --soft: rgba(var(--fg), 0.055);
+  --surface: #14161a;
+  --faint: rgba(var(--fg), 0.13);
+}
+:root[data-theme="light"] {
+  --surface: #fff;
+}
+.rt {
+  font: 15px/1.48 var(--font);
+  color: var(--text);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.rt-scroll {
+  flex: 1;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  background: var(--bg);
+}
+.rt main {
+  max-width: 1120px;
+  padding: 46px 48px 104px;
+  margin: auto;
+}
+.rt header,
+.rt footer,
+.rt-actions,
+.rt-tabs,
+.rt-meter,
+.rt-row,
+.rt-focus,
+.rt-quick,
+.rt-counts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rt header,
+.rt footer,
+.rt-row {
+  justify-content: space-between;
+}
+.rt header {
+  padding-right: 105px;
+  margin-bottom: 26px;
+}
+.rt-dialog header {
+  padding: 0;
+  margin: 0 0 16px;
+}
+.rt footer {
+  position: sticky;
+  bottom: -1px;
+  background: var(--surface);
+  padding: 12px 0;
+}
+.rt :is(h1, h2, h3, p) {
+  margin: 0;
+  line-height: 1.35;
+}
+.rt h1 {
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.7px;
+}
+.rt h2 {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 22px 0 10px;
+}
+.rt h3 {
+  font-size: 15px;
+}
+.rt header h2,
+.rt aside h2:first-child {
+  margin-top: 0;
+}
+.rt p {
+  margin: 8px 0;
+  white-space: pre-wrap;
+}
+.rt small,
+.rt-empty,
+.rt label,
+.rt summary,
+.rt-chart {
+  color: var(--text-2);
+  font-weight: 400;
+  font-size: 13px;
+}
+.rt small {
+  display: block;
+}
+.rt h2 small {
+  display: inline;
+  margin-left: 6px;
+}
+.rt .rt-empty {
+  margin: 12px 0 20px;
+}
+.rt :is(button, input, select, textarea),
+button.agenda-text {
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  padding: 8px 11px;
+  outline-offset: 1px;
+}
+.rt button,
+.rt select,
+.rt summary,
+button.agenda-text {
+  cursor: pointer;
+}
+.rt button,
+.rt select {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.rt button {
+  color: var(--text-2);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.rt button:hover,
+button.agenda-text:hover,
+.rt .selected,
+.rt button:focus-visible {
+  background: var(--soft);
+  color: var(--accent);
+}
+.rt :is(input, textarea, select) {
+  border-color: var(--faint);
+  background: var(--soft);
+  color: var(--text);
+}
+.rt :is(input, textarea):not([type="checkbox"]) {
+  width: 100%;
+  font-size: 15px;
+}
+.rt input[type="checkbox"] {
+  accent-color: var(--accent);
+  height: 16px;
+  width: 16px;
+  margin: 0 7px 0 0;
+  vertical-align: middle;
+}
+.rt option {
+  background: var(--surface);
+  color: var(--text);
+}
+.rt textarea {
+  resize: vertical;
+  min-height: 74px;
+}
+.rt label {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0;
+  min-width: 0;
+}
+.rt select {
+  width: auto;
+}
+.rt :focus-visible {
+  outline: 2px solid var(--accent);
+}
+/* One compact action style for the planner, dialogs, canvas and road. */
+:is(.rt button.primary, .bc-tools button[data-b="add"], .bc-modal button.primary,
+    .bc-choice button[data-b="focus"], .bc-info button[data-b="next"],
+    .add-form[data-where="start"] .submit-btn) {
+  background: var(--action-face);
+  color: var(--action-ink);
+  font-weight: 600;
+  border: 1px solid var(--action-edge);
+  border-radius: 9px;
+  box-shadow: inset 0 1px 0 #ffffff0d, 0 1px 4px #0001;
+  transition: background-color 80ms ease;
+  &:enabled:hover {
+    background-color: var(--action-hover);
+    border-color: var(--accent);
+  }
+  &:enabled:active {
+    background-color: var(--action-pressed);
+    transition: none;
+  }
+}
+.rt .rt-quick button.primary {
+  padding: 6px 13px;
+}
+.rt .rt-tabs button.selected {
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), .11);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb),.19);
+}
+.rt .rt-quick:focus-within {
+  border-color: rgba(var(--accent-rgb), .56);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), .08);
+}
+.rt-dialog {
+  width: min(94vw, 560px);
+  max-height: 88dvh;
+  overflow: auto;
+  border-radius: 18px;
+  border: 1px solid var(--faint);
+  background: var(--surface);
+  padding: 20px 24px 0;
+  box-shadow: 0 24px 96px #0005;
+}
+.rt-dialog::backdrop {
+  background: #02060a99;
+}
+.rt-dialog > [data-found] {
+  margin: 12px 0;
+}
+.rt-notice:not(:empty) {
+  pointer-events: none;
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--surface);
+  border: 1px solid var(--faint);
+  border-radius: 10px;
+  padding: 12px 18px;
+  z-index: 500;
+  color: var(--text);
+}
+.rt-grid,
+.rt-board,
+.rt-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 24px;
+}
+.rt-board {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.rt-board section,
+.rt-counts {
+  border-radius: 12px;
+  background: var(--soft);
+  padding: 14px;
+}
+.rt-board .rt-row {
+  align-items: flex-start;
+}
+.rt-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 30%);
+  gap: 32px;
+}
+.rt aside {
+  border-left: 1px solid var(--line);
+  padding-left: 22px;
+}
+.rt-tabs,
+.rt-actions {
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.rt-tabs {
+  gap: 4px;
+}
+.rt kbd {
+  font: 12px var(--font);
+  margin-left: 5px;
+  border: 1px solid var(--faint);
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+.rt .rt-focus {
+  border-left: 3px solid var(--accent);
+  padding-left: 13px;
+}
+.rt-focus label {
+  flex: 1;
+  margin: 0;
+  color: var(--accent);
+  font-weight: 500;
+  gap: 0;
+}
+.rt .rt-focus input {
+  border: none;
+  background: none;
+  padding: 3px 0;
+  font-weight: 500;
+}
+.rt-quick {
+  padding: 6px;
+  background: var(--soft);
+  border: 1px solid var(--faint);
+  border-radius: 14px;
+  margin: 16px 0;
+}
+.rt .rt-quick input,
+.rt .rt-quick select {
+  border: 0;
+  background: transparent;
+}
+.rt-quick input,
+.rt-grow {
+  flex: 1;
+  min-width: 0;
+}
+.rt-quick select {
+  color: var(--accent) !important;
+}
+.rt-meter {
+  gap: 12px;
+  margin: 14px 0;
+}
+.rt-meter b {
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+.rt progress {
+  appearance: none;
+  flex: 1;
+  height: 6px;
+  border: none;
+  min-width: 0;
+  width: 100%;
+}
+.rt progress::-webkit-progress-bar {
+  background: var(--faint);
+  border-radius: 10px;
+}
+.rt progress::-webkit-progress-value {
+  background: var(--accent);
+  box-shadow: 0 0 7px var(--action-glow);
+  border-radius: 10px;
+}
+.rt-row,
+.rt-summary,
+.rt-date {
+  border-bottom: 1px solid var(--line);
+  padding: 9px 0;
+}
+.rt .rt-title,
+button.agenda-text {
+  display: block;
+  text-align: left;
+  width: 100%;
+  font-size: 15px;
+  padding: 6px 3px;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+.rt-title small:not(:empty) {
+  margin-top: 4px;
+}
+.rt .rt-tick {
+  flex: none;
+  padding: 0;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  border: 1.6px solid var(--text-2);
+  color: var(--green);
+}
+.rt .finished .rt-title {
+  color: var(--text-2);
+  text-decoration: line-through;
+}
+.rt .late {
+  color: var(--red-text);
+}
+.rt .gold {
+  color: var(--amber);
+}
+.rt details {
+  margin: 12px 0;
+}
+.rt .rt-check,
+.rt-actions[data-weekdays] label {
+  display: flex;
+  align-items: center;
+}
+.rt [hidden] {
+  display: none;
+}
+.rt-summary .rt-title {
+  font-size: 17px;
+  font-weight: 600;
+}
+.rt-summary p {
+  font-size: 14px;
+}
+.rt-summary .rt-meter {
+  margin: 5px 0;
+}
+.rt-counts {
+  justify-content: space-around;
+  text-align: center;
+  color: var(--text-2);
+  font-size: 14px;
+}
+.rt-counts b {
+  display: block;
+  font-size: 24px;
+  color: var(--text);
+}
+.rt-chart {
+  display: flex;
+  align-items: end;
+  gap: 4px;
+  height: 155px;
+  overflow: auto;
+  margin-bottom: 10px;
+}
+.rt-chart div {
+  flex: 1;
+  text-align: center;
+  min-width: 17px;
+}
+.rt-chart i {
+  display: block;
+  background: var(--accent);
+  border-radius: 5px 5px 0 0;
+  max-width: 45px;
+  margin: 5px auto;
+  min-height: 1px;
+}
+.rt-date {
+  min-height: 106px;
+}
+.rt-deadlines .rt-title {
+  font-size: 14px;
+  color: var(--accent);
+}
+.cal-day.rt-due {
+  box-shadow: inset 0 -3px var(--amber);
+}
+.agenda-body > .rt .rt-tabs {
+  justify-content: center;
+}
+@media (max-width: 1050px) {
+  .rt main {
+    padding: 54px 24px 94px;
+  }
+  .rt-layout {
+    grid-template-columns: 1fr;
+  }
+  .rt aside {
+    border: 0;
+    padding: 0;
+  }
+  .rt header {
+    padding: 0;
+  }
+  .rt-board {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .rt main {
+    padding: 44px 14px 90px;
+  }
+  .rt header {
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .rt header .rt-actions {
+    margin: 0;
+  }
+  .rt kbd {
+    display: none;
+  }
+  .rt .rt-quick {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .rt .rt-quick input {
+    order: -1;
+    flex: 1 0 100%;
+  }
+  .rt-quick select {
+    margin-right: auto;
+  }
+  .rt-dialog {
+    padding: 14px 15px 0;
+  }
+  .rt-grid {
+    grid-template-columns: 1fr;
+  }
+  .rt h1 {
+    font-size: 24px;
+  }
+  .rt button {
+    padding: 7px;
+  }
+}
+
+@media (min-width: 701px) {
+  body:has(.rt-scroll) .day-clock {
+    top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 12px;
+    border: 0;
+    background: var(--bg);
+  }
+  body:has(.rt-scroll) .day-clock-left {
+    margin: 0;
+    color: var(--text-2);
+  }
+  .nav-rail .goals-nav-btn {
+    transition: none;
+  }
+}
+.rt input::placeholder {
+  color: var(--text-2);
+}
+.rt .rt-title small {
+  font-weight: 400;
+}
+.rt .rt-row button.gold {
+  color: var(--amber);
+}
+.rt-scroll .rt-row:focus-within {
+  background: var(--soft);
+}
+.rt header small {
+  color: var(--text-2);
+}
+.rt-scroll main {
+  padding-top: 48px;
+}
+.rt .rt-quick .quick-more {
+  font-size: 13px;
+  padding-inline: 6px;
+}
+.rt .rt-title:empty {
+  display: none;
+}
+.rt .rt-check {
+  cursor: pointer;
+}
+.rt summary {
+  padding: 6px 0;
+}
+.rt .rt-focus label {
+  font-size: 14px;
+}
+.rt .rt-quick select,
+.rt .rt-quick input {
+  padding: 7px;
+}
+.rt .rt-quick button {
+  flex: none;
+}
+.rt .rt-title small {
+  white-space: normal;
+}
+.rt .rt-row > .rt-tick {
+  padding: 0;
+}
+.rt .rt-row > .rt-tick:hover {
+  border-color: var(--accent);
+}
+.rt .rt-board select {
+  width: 100%;
+}
+.rt .rt-board .rt-row {
+  flex-wrap: wrap;
+}
+.rt header h1 {
+  letter-spacing: -0.4px;
+}
+.rt .rt-summary small {
+  line-height: 1.55;
+}
+
+/* Keep the road from flashing through the dashboard during startup. */
+.goals-view,
+.goals-panel {
+  transition: none;
+}
+.rt main {
+  padding-bottom: 105px;
+}
+@media (min-width: 701px) {
+  .goals-view.open:has(.rt-scroll) ~ .day-clock,
+  .day-clock {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+:root {
+  --rail: clamp(184px, 19vw, 224px);
+}
+.nav-tree {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  scrollbar-width: thin;
+  width: 100%;
+  height: 100%;
+  padding: 18px 12px 12px;
+  gap: 4px;
+}
+#navRail {
+  padding: 0;
+  width: var(--rail);
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  transition: none;
+}
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 3px 10px 16px;
+  font-weight: 650;
+  font-size: 17px;
+  letter-spacing: -0.4px;
+}
+.nav-brand svg {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+  filter: drop-shadow(0 0 4px var(--action-glow));
+}
+.nav-tree button,
+.mobile-shortcuts button {
+  background: transparent;
+  cursor: pointer;
+  border: none;
+  color: var(--text-2);
+  font: inherit;
+}
+#navRail .nav-tree .goals-nav-btn,
+#folderLinks button {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  width: 100%;
+  padding: 9px 11px;
+  text-align: left;
+  border-radius: 8px;
+  opacity: 1;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 19px;
+  flex: none;
+  transition: none;
+  min-width: 0;
+}
+#navRail .nav-tree .goals-nav-btn:hover,
+#folderLinks button:hover,
+.nav-group summary:hover,
+.nav-folders button:hover {
+  background: var(--soft);
+  color: var(--text);
+}
+#navRail .nav-tree .goals-nav-btn.on,
+#folderLinks button.current {
+  background: linear-gradient(105deg, rgba(var(--accent-rgb), .19), rgba(var(--accent-rgb), .095));
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .16), 0 2px 6px #0001;
+  color: var(--accent);
+}
+#navRail .nav-tree button svg {
+  color: inherit;
+  opacity: 1;
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+#navRail .nav-tree button svg * {
+  animation: none;
+}
+.nav-group summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.25px;
+  cursor: pointer;
+  color: var(--text-2);
+  border-radius: 7px;
+  padding: 7px 12px;
+}
+.nav-group summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.nav-group[open] summary::after {
+  transform: rotate(45deg);
+  margin-bottom: 3px;
+}
+.nav-group,
+.nav-folders {
+  border-top: 1px solid var(--line);
+  margin-top: 5px;
+  padding-top: 5px;
+}
+.nav-folders {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+#navRail .nav-folders .goals-nav-btn {
+  flex: 1;
+}
+.nav-folders button:last-child,
+#navDismiss {
+  font-size: 21px;
+  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+}
+#folderLinks button {
+  padding-left: 22px;
+  font-size: 13px;
+}
+#folderLinks span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#folderLinks button svg {
+  color: var(--accent) !important;
+}
+#navDismiss,
+.mobile-shortcuts {
+  display: none;
+}
+#navRail .goals-nav-dot {
+  position: static;
+  margin-left: auto;
+}
+#navRail .nav-settings span {
+  display: inline;
+}
+#navRail .nav-settings {
+  margin-top: auto;
+}
+.rt .folder-line,
+.rt .folder-heading {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: var(--text);
+  text-align: left;
+}
+.rt .folder-line {
+  padding: 16px 10px;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  font-size: 16px;
+}
+.folder-line small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.folder-heading svg,
+.folder-line svg {
+  color: var(--accent);
+  height: 24px;
+  width: 24px;
+  flex-shrink: 0;
+}
+.rt .folder-heading {
+  margin-bottom: 20px;
+}
+.rt .folder-heading,
+.folder-line strong {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.rt [data-file-results] {
+  margin: 12px 0 20px;
+}
+.rt [data-file-results] button {
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.rt [data-file-results] small {
+  margin: 0 0 3px;
+}
+/* The floating handle belongs only to the desktop road. */
+#navRail #navHandle { display: none; }
+@media (min-width: 701px) {
+  #navRail {
+    transform: translateX(-100%);
+    overflow: visible;
+  }
+  #navRail.open,
+  body:has(.goals-view.open) #navRail {
+    transform: none;
+  }
+  .goals-view.open {
+    left: var(--rail);
+  }
+  body:not(:has(.goals-view.open)) #navRail:not(.open) #navTree {
+    visibility: hidden;
+  }
+  body:not(:has(.goals-view.open)) #navRail::before {
+    content: "";
+    position: absolute;
+    inset: 0 -5px 0 auto;
+    width: 5px;
+  }
+  body:not(:has(.goals-view.open)) #navCollapse {display:none}
+  body:not(:has(.goals-view.open)) #navRail #navHandle {
+    right: -53px;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 13px;
+    border: 1px solid rgba(var(--accent-rgb), .32);
+    background: var(--surface);
+    color: var(--accent) !important;
+    box-shadow: inset 0 1px 0 rgba(var(--fg), .05), 0 3px 10px #0002;
+    animation: none;
+    transition: background-color 90ms, border-color 90ms;
+  }
+  body:not(:has(.goals-view.open)) #navRail #navHandle:is(:hover, [aria-expanded="true"]) {
+    background: var(--action-face);
+    border-color: var(--action-edge);
+  }
+  #navRail #navHandle:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+  #navRail #navHandle svg {
+    width: 20px;
+    height: 20px;
+    transform: none;
+    transition: none;
+  }
+  #navHandle[aria-expanded="false"] .menu-close,
+  #navHandle[aria-expanded="true"] .menu-bars {display:none}
+
+}
+@media (max-height: 660px) and (min-width: 701px) {
+  #navRail .nav-tree .goals-nav-btn,
+  #folderLinks button {
+    padding-block: 6px;
+  }
+  .nav-tree {
+    gap: 1px;
+    padding: 8px;
+  }
+  .nav-brand {
+    padding-bottom: 8px;
+  }
+  .nav-group,
+  .nav-folders {
+    margin-top: 3px;
+    padding-top: 3px;
+  }
+  .nav-group summary {
+    padding: 4px 11px;
+  }
+}
+@media (max-width: 700px) {
+  #navRail {
+    display: none;
+    inset: 0 auto 0 0;
+    height: auto;
+    width: min(84vw, 315px);
+    transform: none;
+    z-index: 88;
+    border-top: none;
+  }
+  #navRail.open {
+    display: block;
+  }
+  #navTree {
+    padding-top: max(16px, env(safe-area-inset-top));
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  #navShade {
+    position: fixed;
+    inset: 0;
+    background: #0008;
+    z-index: 87;
+  }
+  #navDismiss {
+    display: block;
+    margin-left: auto;
+  }
+  .mobile-shortcuts {
+    position: fixed;
+    inset: auto 0 0;
+    display: flex;
+    z-index: 85;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    height: var(--tabbar);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .mobile-shortcuts button {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 4px;
+    font-size: 12px;
+    flex: 1;
+  }
+  .mobile-shortcuts svg {
+    width: 20px;
+    height: 20px;
+  }
+  .mobile-shortcuts .on {
+    color: var(--accent);
+  }
+  #navRail .nav-tree .goals-nav-btn {
+    padding: 12px;
+  }
+}
+@media (min-width: 1051px) and (max-width: 1190px) {
+  .rt main {
+    padding-inline: 30px;
+  }
+  .rt-layout {
+    gap: 24px;
+  }
+}
+@media (min-width: 701px) and (max-width: 840px) {
+  .rt .rt-quick {
+    gap: 2px;
+  }
+  .rt .rt-quick select,
+  .rt .rt-quick button {
+    padding-inline: 6px;
+  }
+}
+
+#navRail.open ~ .rt-notice {
+  display: none;
+}
+.nav-tree .goals-nav-btn span {
+  white-space: nowrap;
+}
+#navRail .nav-group .goals-nav-btn {
+  padding-left: 17px;
+}
+#navRail .nav-tree .goals-nav-btn:not(.on):not(:hover) {
+  color: color-mix(in srgb, var(--text) 80%, var(--surface));
+}
+#navRail .nav-tree .goals-nav-btn:not(.on) svg {
+  color: var(--text-2);
+}
+#navRail .nav-tree .nav-group summary:focus-visible,
+#navRail button:focus-visible,
+.mobile-shortcuts button:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+#navCollapse {display:none}
+@media(min-width:701px) {
+  .nav-brand {padding-inline:6px;gap:6px}
+  .nav-brand > svg {width:20px;flex-shrink:0}
+  #navCollapse {
+    display:grid;place-items:center;flex:none;margin-left:auto;
+    width:28px;height:28px;padding:4px;color:var(--text-2);border-radius:7px;
+  }
+  #navCollapse:hover {color:var(--text);background:var(--soft)}
+  #navCollapse svg {width:19px;height:19px;color:inherit}
+  body.rail-collapsed:has(.goals-view.open) {--rail:42px}
+  body.rail-collapsed:has(.goals-view.open) #navTree {padding-inline:0}
+  body.rail-collapsed:has(.goals-view.open) #navTree > :not(.nav-brand),
+  body.rail-collapsed:has(.goals-view.open) .nav-brand > svg {display:none}
+  body.rail-collapsed:has(.goals-view.open) .nav-brand {font-size:0;gap:0;padding:0}
+  body.rail-collapsed:has(.goals-view.open) #navCollapse {margin:auto;transform:rotate(180deg)}
+}
+.rt-dialog, .rt-scroll, .nav-tree {overscroll-behavior:contain;scrollbar-width:thin}
+.rt-dialog :is(input,textarea,select),.rt-grid > *, .rt-layout > * {min-width:0;max-width:100%}
+.rt-dialog label {overflow-wrap:anywhere}
+.rt-dialog textarea {resize:vertical;min-height:68px;line-height:1.45}
+.rt-dialog :is(input,textarea,select):focus-visible,.rt button:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.nav-tree > * {flex-shrink:0}
+
+/* Keep controls clear of the status bar and home indicator in standalone mode. */
+@media (max-width:700px) and (pointer:coarse) {
+  .goals-view.open {top:env(safe-area-inset-top,0px)}
+  .day-clock {top:calc(8px + env(safe-area-inset-top,0px))}
+  .rt :is(input,textarea,select), .bc-modal :is(input,textarea,select) {font-size:16px}
+  .rt .rt-quick :is(input,select,button), .rt-dialog button, .mobile-shortcuts button {
+    min-height:44px;
+  }
+  .rt-dialog, .bc-modal {
+    max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+  }
+  .rt .rt-quick select {padding-inline:6px;background:var(--soft)}
+  .rt .rt-quick {gap:4px}
+  .rt .rt-quick input {min-width:0}
+  .rt .rt-quick button.primary {padding-inline:10px}
+  .rt-tabs button {min-height:40px}
+  button {touch-action:manipulation}
+}

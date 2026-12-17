@@ -115,7 +115,7 @@ const Auth = (() => {
         const forgotMode = mode === "forgot";
         el.innerHTML = `
           <div class="auth-card">
-            <svg class="auth-mark" viewBox="0 0 28 28" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 23c2-7 5-11 9-13s7-1 10 3"/><circle cx="4.5" cy="23" r="2" fill="currentColor" stroke="none"/><circle cx="23" cy="13" r="2.2" fill="#7dd3fc" stroke="none"/></svg>
+            <svg class="auth-mark" viewBox="0 0 28 28" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 23c2-7 5-11 9-13s7-1 10 3"/><circle cx="4.5" cy="23" r="2" fill="currentColor" stroke="none"/><circle cx="23" cy="13" r="2.2" fill="var(--accent)" stroke="none"/></svg>
             <h2 class="auth-title">${forgotMode ? "Восстановление пароля" : reg ? "Создай аккаунт" : "С возвращением"}</h2>
             <p class="auth-sub">${forgotMode ? "Напиши почту, и мы пришлём ссылку для нового пароля." : reg ? "Цели, задания и серия будут на всех твоих устройствах." : "Войди, чтобы твои цели были под рукой."}</p>
             <form class="auth-form" novalidate>

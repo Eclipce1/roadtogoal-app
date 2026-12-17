@@ -4,7 +4,9 @@ let master = null;
 
 function ctx() {
   if (!audioCtx) {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return null;
+    try { audioCtx = new Audio(); } catch { return null; }
     // shared low-pass takes the edge off every sound
     master = audioCtx.createBiquadFilter();
     master.type = "lowpass";
@@ -12,13 +14,14 @@ function ctx() {
     master.Q.value = 0.3;
     master.connect(audioCtx.destination);
   }
-  if (audioCtx.state === "suspended") audioCtx.resume();
+  if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
   return audioCtx;
 }
 
 // a round, soft tone: slow attack (no click), gentle fade
 function tone(freq, start, { volume = 0.06, attack = 0.035, decay = 1.1, glideTo = null } = {}) {
   const ac = ctx();
+  if (!ac) return;
   const t = ac.currentTime + start;
 
   const env = ac.createGain();

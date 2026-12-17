@@ -50,11 +50,9 @@ function myItems() {
     items.push({ kind: "study", sid: s.id, tid: t.id, title: t.title, sub: `${s.name} · ${dueText(t)}`, tag: u })
   );
 
-  agendaItems(today)
-    .filter((it) => !it.done)
-    .forEach((it) => items.push({ kind: "plan", id: it.id, title: it.text, sub: "Дело на сегодня" }));
 
-  const step = (lastData.subGoals || []).find((s) => !s.done);
+
+  const step = (!lastData.details?.status || lastData.details.status==="active") && (lastData.subGoals || []).find((s) => !s.done);
   if (step) items.push({ kind: "step", id: step.id, title: step.title, sub: `Шаг цели «${lastData.mainGoal || "цель"}»` });
 
   return { shown: items.slice(0, MY_MAX_ITEMS), more: Math.max(0, items.length - MY_MAX_ITEMS) };
@@ -123,39 +121,14 @@ function myReminderHtml() {
 }
 
 function dayMainHtml() {
-  const { shown, more } = myItems();
-  const today = todayISO();
-  const dateText = new Date().toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
-  const checkedIn = lastData.mode === "steps" && (lastData.checkins || []).includes(today);
-  const stale = overdueInfo().items;
-
-  const streak = lastData.mode === "steps" ? streakInfo(lastData.checkins).count : 0;
-  return `
-    <div class="goals-top">
-      <div>
-        <div class="goals-title">Сегодня</div>
-        <div class="goals-sub">${escapeHtml(upperFirst(dateText))}</div>
-      </div>
-      ${streak ? `<div class="my-streak" title="Дней подряд с отметкой">Серия <b>${streak}</b></div>` : ""}
-    </div>
-    <div class="goals-list my-day">
-      ${myMsg ? `<div class="my-line">${escapeHtml(myMsg)}</div>` : ""}
-      <div class="my-items">${shown.length ? shown.map(myItemHtml).join("") : `<div class="my-empty">На сегодня всё.</div>`}</div>
-      ${more ? `<button type="button" class="my-more" data-act="my-more">Ещё ${more} →</button>` : ""}
-      ${
-        lastData.mode === "steps"
-          ? `<button type="button" class="my-checkin${checkedIn ? " on" : ""}" data-act="my-checkin">${checkedIn ? "✓ День отмечен" : "Отметить день"}</button>`
-          : ""
-      }
-      ${stale ? `<button type="button" class="my-more my-clear" data-act="my-clear">Убрать старые невыполненные дела (${stale})</button>` : ""}
-    </div>`;
+  return Planner.home();
 }
 
 /* ---------- actions ---------- */
 
 function myAfterTick() {
   const { shown, more } = myItems();
-  const left = shown.length + more;
+  const left = shown.length + more + agendaItems(todayISO()).filter(t=>!t.done).length;
   myMsg = left ? `Осталось: ${left}` : "На сегодня всё!";
   renderGoals();
 }
@@ -172,7 +145,7 @@ goalsPanel.addEventListener("click", async (e) => {
       openStepCard(+id);
       return;
     }
-    if (kind === "plan") lastData = await api.toggle_plan_item(todayISO(), +id);
+    if (kind === "plan") lastData = await Planning.toggle_plan_item(todayISO(), +id);
     else if (kind === "study") lastData = await api.update_task(sid, tid, { status: "done" });
     Sound.step();
     myAfterTick();
@@ -216,7 +189,7 @@ goalsPanel.addEventListener("click", async (e) => {
       no: "Отмена",
     });
     if (!ok) return;
-    lastData = await api.clear_overdue_plan();
+    lastData = await Planning.clear_overdue_plan();
     myReturnSeen = false;
     myMsg = "Готово.";
     renderGoals();

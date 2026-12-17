@@ -12,7 +12,6 @@
 const Sync = (() => {
   const GITHUB = "https://api.github.com";
   const FILE = "data.json";
-  const PLAN_PAST_DAYS = 60; // same cutoff main.py applies
   const POLL_MS = 90 * 1000;
   const DEBOUNCE_MS = 4000;
 
@@ -81,12 +80,6 @@ const Sync = (() => {
 
   /* ---------- merging two copies of the data ---------- */
 
-  function cutoffDay() {
-    const d = new Date();
-    d.setDate(d.getDate() - PLAN_PAST_DAYS);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  }
-
   // Both devices run this on the same two inputs and must reach the same answer, or they
   // would keep overwriting each other. So every tie is broken by comparing the content.
   function pickNewer(a, b, stampOf) {
@@ -102,6 +95,7 @@ const Sync = (() => {
     const woop = g.woop || {};
     const title = (g.mainGoal || "").trim();
     return (
+      !Object.keys(g.details || {}).length &&
       !(g.subGoals || []).length &&
       !(g.checkins || []).length &&
       !Object.values(woop).some((v) => String(v || "").trim()) &&
@@ -147,7 +141,6 @@ const Sync = (() => {
     out.orderAt = Math.max(num(local.orderAt), num(remote.orderAt));
 
     // each day's plan and mark travel together
-    const cutoff = cutoffDay();
     const days = new Set(
       [local, remote].flatMap((s) => [...Object.keys(s.plans || {}), ...Object.keys(s.marks || {}), ...Object.keys(s.daysAt || {})])
     );
@@ -155,7 +148,6 @@ const Sync = (() => {
     out.marks = {};
     out.daysAt = {};
     for (const day of days) {
-      if (day < cutoff) continue;
       const lt = num((local.daysAt || {})[day]);
       const rt = num((remote.daysAt || {})[day]);
       const snap = (s) => stable({ p: (s.plans || {})[day], m: (s.marks || {})[day] });
@@ -183,6 +175,40 @@ const Sync = (() => {
     out.subjects = subOrder.map((id) => clone(subs.get(id)));
     out.deletedSubjects = subTomb;
 
+    out.planner = {...local.planner};
+    for (const [key,x] of Object.entries(remote.planner || {})) {
+      const mine=out.planner[key];
+      out.planner[key] = mine ? pickNewer(mine,x,y=>y.updatedAt) : clone(x);
+    }
+    // A changed task has its own timestamp. Preserve independent edits to
+    // the same day and resolve concurrent moves to a single destination.
+    const positions = new Map();
+    for (const source of [local,remote]) {
+      for (const [day,items] of Object.entries(source.plans || {})) {
+        for (const item of items) {
+          if (!item.updatedAt) continue; // untouched legacy items use daysAt
+          const moved={day,item}, old=positions.get(item.id);
+          positions.set(item.id,old ? pickNewer(old,moved,x=>x.item.updatedAt) : moved);
+        }
+      }
+    }
+    const seen=new Set();
+    for (const day of Object.keys(out.plans)) {
+      out.plans[day]=out.plans[day].flatMap(item=>{
+        const slot=positions.get(item.id), stored=out.planner["task-"+item.id];
+        if (stored && (!stored.scheduled || stored.cancelled) && stored.updatedAt>=num(slot?.item.updatedAt)) return [];
+        if (!slot) return [item];
+        if (slot.day!==day || seen.has(item.id)) return [];
+        seen.add(item.id);
+        return [clone(slot.item)];
+      });
+    }
+    for (const [id,{item,day}] of positions) {
+      const stored=out.planner["task-"+id];
+      if (stored && (!stored.scheduled || stored.cancelled) && stored.updatedAt>=item.updatedAt) continue;
+      if (!seen.has(id)) (out.plans[day] ||= []).push(clone(item));
+      if (stored && !stored.scheduled) out.planner["task-"+id]={kind:"task",id,scheduled:true,updatedAt:item.updatedAt};
+    }
     out.nextPlanId = Math.max(num(local.nextPlanId) || 1, num(remote.nextPlanId) || 1);
     out.version = Math.max(num(local.version), num(remote.version)) || 3;
     return out;
@@ -357,7 +383,7 @@ const Sync = (() => {
     const a = document.activeElement;
     const typing = a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA") && !a.classList.contains("sync-token");
     const roadMoving = (typeof drag !== "undefined" && drag) || (typeof scrollAnim !== "undefined" && scrollAnim) || (typeof cameraFollowing !== "undefined" && cameraFollowing);
-    return (typeof card !== "undefined" && card) || typing || roadMoving;
+    return (typeof card !== "undefined" && card) || typing || roadMoving || Board.busy() || !!document.querySelector("dialog[open]");
   }
 
   async function applyImport(merged) {
@@ -403,6 +429,10 @@ const Sync = (() => {
     // Changes from the other device wait while the user is in the middle of editing;
     // pushing our own side never has to wait.
     let deferred = false;
+    if (fingerprint(await api.export_store()) !== fingerprint(local)) {
+      schedule(1500);
+      return;
+    }
     if (fingerprint(merged) !== fingerprint(local)) {
       if (busy()) deferred = true;
       else await applyImport(merged);
@@ -412,7 +442,7 @@ const Sync = (() => {
     if (fingerprint(merged) !== fingerprint(remoteStore)) sha = await push(merged, remote.sha);
     cfg = { ...cfg, baseSha: sha };
     // measured after the import: the store may have tidied the data on its way in
-    lastFp = deferred ? "" : fingerprint(await api.export_store());
+    lastFp = deferred ? "" : fingerprint(merged);
     if (deferred) schedule(5000);
   }
 

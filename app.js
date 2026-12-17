@@ -68,6 +68,7 @@ function previewApi() {
   // The store (photos included) can run to hundreds of KB. Parsing and rewriting all of it
   // on every tap is what a phone feels as a stutter, so it is read once, kept in memory, and
   // written back a moment after the last change (and whenever the page is put away).
+  let revision = 0;
   let cache = null;
   let dirty = false;
   let flushTimer = 0;
@@ -91,7 +92,8 @@ function previewApi() {
   const save = (st) => {
     cache = st;
     dirty = true;
-    if (!flushTimer) flushTimer = setTimeout(flush, 400);
+    if (document.hidden) flush();
+    else if (!flushTimer) flushTimer = setTimeout(flush, 400);
   };
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flush());
@@ -146,7 +148,7 @@ function previewApi() {
       settings: settingsOf(st),
       goals: st.goals.map((x) => ({
         id: x.id,
-        mainGoal: x.mainGoal,
+        mainGoal: x.mainGoal, details: copy(x.details || {}), updatedAt: x.updatedAt,
         deadline: x.deadline,
         createdAt: x.createdAt,
         icon: x.subGoals.length ? x.subGoals[x.subGoals.length - 1].reward : "🎯",
@@ -158,7 +160,7 @@ function previewApi() {
         hideFromAnalytics: !!x.hideFromAnalytics,
         steps: x.subGoals.map((s) => ({ id: s.id, title: s.title, reward: s.reward, done: s.done, finish: !!s.finish })),
       })),
-      plans: st.plans || {},
+      plans: copy(st.plans || {}), planner: copy(st.planner || {}), revision,
       marks: st.marks || {},
       subjects: copy(st.subjects || []),
     };
@@ -215,7 +217,7 @@ function previewApi() {
     create_goal: async () =>
       edit((st) => {
         // 100000+ keeps ids made on a phone clear of the ones made on the computer
-        const id = Math.max(100000, ...st.goals.map((x) => x.id)) + 1;
+        const id = Math.max(100000, ...Object.keys(st.deletedGoals), ...st.goals.map((x) => x.id)) + 1;
         st.goals.push(newGoal(id, { updatedAt: Date.now() }));
         st.activeGoalId = id;
         st.orderAt = Date.now();
@@ -224,7 +226,7 @@ function previewApi() {
       edit((st) => {
         st.goals = st.goals.filter((x) => x.id !== id);
         st.deletedGoals[String(id)] = st.orderAt = Date.now();
-        if (!st.goals.length) st.goals = [newGoal(1, { updatedAt: Date.now() })];
+        if (!st.goals.length) st.goals = [newGoal(Math.max(...Object.keys(st.deletedGoals))+1, { updatedAt: Date.now() })];
         if (!st.goals.some((x) => x.id === st.activeGoalId)) st.activeGoalId = st.goals[0].id;
       }),
     move_goal: async (id, delta) =>
@@ -354,7 +356,10 @@ function previewApi() {
       const st = withSyncFields({ ...incoming, settings: cur.settings || {} });
       delete st.fresh;
       st.activeGoalId = st.goals.some((g) => g.id === cur.activeGoalId) ? cur.activeGoalId : st.goals[0].id;
-      save(st);
+      localStorage.setItem(KEY, JSON.stringify(st));
+      cache=st;
+      dirty=false;
+      revision++;
       return view(st);
     },
     get_sync_config: async () => JSON.parse(localStorage.getItem("roadtogoal_sync") || "{}"),
@@ -450,64 +455,32 @@ function previewApi() {
       change((g) =>
         g.reviews.push({ date: today(), helped: r.helped || "", hindered: r.hindered || "", next: r.next || "" })
       ),
-    add_plan_item: async (day, text) =>
-      edit((st) => {
-        text = (text || "").trim();
-        if (!text) return;
-        st.plans[day] = st.plans[day] || [];
-        const id = st.nextPlanId || 1;
-        st.plans[day].push({ id, text, done: false });
-        st.nextPlanId = id + 1;
-        st.daysAt[day] = Date.now();
-      }),
-    toggle_plan_item: async (day, itemId) =>
-      edit((st) => {
-        (st.plans[day] || []).forEach((it) => {
-          if (it.id !== itemId) return;
-          it.done = !it.done;
-          st.daysAt[day] = Date.now();
-        });
-      }),
-    delete_plan_item: async (day, itemId) =>
-      edit((st) => {
-        if (!st.plans[day]) return;
-        st.plans[day] = st.plans[day].filter((it) => it.id !== itemId);
-        st.daysAt[day] = Date.now();
-      }),
-    move_plan_item: async (fromDay, itemId, toDay) =>
-      edit((st) => {
-        const cutoff = (() => {
-          const d = new Date();
-          d.setDate(d.getDate() - 60);
-          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-        })();
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(toDay) || toDay === fromDay || toDay < cutoff) return;
-        const item = (st.plans[fromDay] || []).find((it) => it.id === itemId);
-        if (!item) return;
-        st.plans[fromDay] = st.plans[fromDay].filter((it) => it.id !== itemId);
-        (st.plans[toDay] = st.plans[toDay] || []).push(item);
-        st.daysAt[fromDay] = st.daysAt[toDay] = Date.now();
-      }),
-    clear_overdue_plan: async () =>
-      edit((st) => {
-        const t = today();
-        Object.keys(st.plans).forEach((day) => {
-          if (day >= t) return;
-          const kept = st.plans[day].filter((it) => it.done);
-          if (kept.length === st.plans[day].length) return;
-          st.plans[day] = kept;
-          st.daysAt[day] = Date.now();
-        });
-      }),
-    reorder_plan: async (day, order) =>
-      edit((st) => {
-        const items = st.plans[day];
-        if (!items) return;
-        const byId = new Map(items.map((it) => [it.id, it]));
-        const seen = new Set(order.filter((id) => byId.has(id)));
-        st.plans[day] = [...order.map((id) => byId.get(id)).filter(Boolean), ...items.filter((it) => !seen.has(it.id))];
-        st.daysAt[day] = Date.now();
-      }),
+    commit_plan: async (patch) => {
+      if (revision !== patch.revision) throw Error("Данные изменились");
+      const st = copy(load());
+      const now = Date.now();
+      for (const [day, items] of Object.entries(patch.days)) {
+        st.plans[day] = items;
+        st.daysAt[day] = now;
+      }
+      st.planner = patch.planner;
+      const f = patch.goal;
+      if (f) {
+        let g = st.goals.find(x => x.id === f.id);
+        if (!g && f.create) {
+          g = newGoal(f.id);
+          st.goals.push(g);
+          st.orderAt = now;
+        } else if (!g || g.updatedAt !== f.updatedAt) throw Error("Цель изменилась");
+        Object.assign(g, {mainGoal:f.mainGoal, deadline:f.deadline, details:f.details, updatedAt:now});
+      }
+      delete st.fresh;
+      localStorage.setItem(KEY, JSON.stringify(st));
+      cache = st;
+      dirty = false;
+      revision++;
+      return view(st);
+    },
     set_day_mark: async (day, label) =>
       edit((st) => {
         if (label === null || label === undefined) delete st.marks[day];
@@ -570,9 +543,15 @@ const NOT_A_CHANGE = new Set([
   "set_reminder", "set_plan_reminder", "set_autostart", "set_ui_pref", "put_file", "get_file", "open_file",
 ]);
 
+let writes = Promise.resolve();
 const api = new Proxy({}, {
   get: (_, name) => async (...args) => {
-    const result = await (await apiReady)[name](...args);
+    const call = async () => (await apiReady)[name](...args);
+    // A pywebview API call can run in its own thread. Serialize mutations so
+    // a slow disk write cannot overwrite another in-flight operation.
+    const run = writes.then(call);
+    writes = run.catch(() => {});
+    const result = await run;
     if (!NOT_A_CHANGE.has(name) && typeof Sync !== "undefined") Sync.touch();
     return result;
   },
@@ -953,13 +932,13 @@ const CLIMBER_SVG = `
     </g>
     <g class="cl-props" stroke="none">
       <g transform="translate(38 28)"><g class="cl-prop cl-book">
-        <path d="M-13 -7 L0 -4 L13 -7 L13 6 L0 9 L-13 6 Z" fill="#3b82f6"/>
+        <path d="M-13 -7 L0 -4 L13 -7 L13 6 L0 9 L-13 6 Z" fill="#ed7218"/>
         <path d="M-11.5 -5.6 L0 -2.8 L11.5 -5.6 L11.5 4.8 L0 7.6 L-11.5 4.8 Z" fill="#e2e8f0"/>
         <path d="M0 -2.8 V7.6" stroke="#64748b" stroke-width="1" fill="none"/>
         <g class="cl-page"><path d="M0 -2.8 L11.5 -5.6 L11.5 4.8 L0 7.6 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width=".6"/></g>
       </g></g>
       <g transform="translate(42 25)"><g class="cl-prop cl-glass"><g class="cl-sweep">
-        <circle r="7" fill="#93c5fd" fill-opacity=".25" stroke="#fbbf24" stroke-width="2.4"/>
+        <circle r="7" fill="#ffb669" fill-opacity=".25" stroke="#fbbf24" stroke-width="2.4"/>
         <path d="M5 5 L11.5 11.5" stroke="#fbbf24" stroke-width="3.2" stroke-linecap="round" fill="none"/>
         <path d="M-3.6 -2.4 A4.4 4.4 0 0 1 -0.6 -4.6" stroke="#fff" stroke-width="1.2" stroke-linecap="round" fill="none"/>
       </g></g></g>
@@ -973,7 +952,7 @@ const CLIMBER_SVG = `
       </g></g>
       <g transform="translate(38 25)"><g class="cl-prop cl-phone">
         <rect x="-5" y="-9" width="10" height="18" rx="2.2" fill="#0f172a" stroke="#94a3b8" stroke-width="1.2"/>
-        <g class="cl-screen"><rect x="-3.4" y="-6.4" width="6.8" height="12" rx="1" fill="#38bdf8"/><path d="M-2 -3 H2 M-2 0 H2 M-2 3 H1" stroke="#e0f2fe" stroke-width="1" stroke-linecap="round" fill="none"/></g>
+        <g class="cl-screen"><rect x="-3.4" y="-6.4" width="6.8" height="12" rx="1" fill="#ff973c"/><path d="M-2 -3 H2 M-2 0 H2 M-2 3 H1" stroke="#fff1dc" stroke-width="1" stroke-linecap="round" fill="none"/></g>
       </g></g>
       <g transform="translate(38 28)"><g class="cl-prop cl-mug"><g class="cl-sip">
         <rect x="-5" y="-4" width="10" height="9" rx="1.6" fill="#f59e0b"/>
@@ -992,7 +971,7 @@ const CLIMBER_SVG = `
         <rect x="15" y="-4.2" width="6" height="8.4" rx="1.6" fill="#0f766e"/>
         <rect x="-3" y="-2.2" width="3" height="4.4" rx="1" fill="#99f6e4"/>
       </g></g></g>
-      <g transform="translate(9 3)" fill="#93c5fd" font-weight="800" text-anchor="middle">
+      <g transform="translate(9 3)" fill="#ffb669" font-weight="800" text-anchor="middle">
         <g class="cl-prop cl-z cl-z1"><text font-size="8">z</text></g>
         <g class="cl-prop cl-z cl-z2"><text font-size="10">z</text></g>
         <g class="cl-prop cl-z cl-z3"><text font-size="13">Z</text></g>
@@ -1268,7 +1247,7 @@ function burst(circleEl) {
 function escapeHtml(s) {
   const d = document.createElement("div");
   d.textContent = s;
-  return d.innerHTML;
+  return d.innerHTML.replaceAll('"', "&quot;");
 }
 
 async function completeGoal(id) {
@@ -1765,6 +1744,13 @@ function setupFullscreenToggle(startFull) {
 
 // The "?" in the corner: what can be done on the screen that is open, said once and out of the way.
 const HELP = {
+  canvas:[["На телефоне","Ведите пальцем по фону, чтобы перемещаться. Сведите или разведите два пальца для масштаба. Коснитесь карточки и выберите действие."],["Масштаб","Прокрутите колесо. Для перемещения зажмите среднюю кнопку или пробел и левую кнопку мыши."],["Карточки","Двойной щелчок создаёт или редактирует карточку. Правая кнопка открывает меню."],["Связи","Потяните за точку на краю карточки к другой карточке. Нажмите линию для изменения."],["Выделение","Потяните рамку на фоне или удерживайте Shift. Ctrl+Z и Ctrl+Y отменяют и возвращают действия."],["Фокус","Выберите карточку и нажмите «Фокус». Esc возвращает прежний вид."]],
+  folders:[["Мои папки","Создайте папку для направления. Добавьте существующие записи или создайте новые прямо внутри. Архивирование папки сохраняет все записи."]],
+  overview:[["Цель","Откройте цель для редактирования, просмотра этапов и связанных задач. Кнопка «Дорожка и этапы» открывает привычный маршрут."]],
+  tasks:[["Задачи","Нажмите название для изменения, звезду для выбора главных дел дня."]],
+  ideas:[["Идеи","Введите мысль и нажмите Enter. Откройте запись для подробностей."]],
+  projects:[["Проекты","Откройте проект для просмотра этапов и доски задач."]],
+  progress:[["Прогресс","Учитывается фактический день выполнения. Старые отметки без даты в график не входят."]],
   road: [
     ["Главная цель", "Название цели вверху можно изменить: нажми на него и печатай."],
     ["Добавить шаг", "Шаг — один этап на пути к цели. Впиши его в строку внизу и нажми «Добавить»."],
@@ -1799,9 +1785,9 @@ const HELP = {
     ["Сроки", "Кнопка «Сроки» показывает все задания списком по датам. Чем ближе срок, тем заметнее подсветка; у просроченных она красная."],
   ],
   day: [
-    ["Что здесь", "Не больше трёх самых важных дел на сегодня: ближайшие учебные задания, дела из плана и следующий шаг к цели."],
+    ["Что здесь", "Запишите фокус дня и отметьте звёздочкой до трёх главных дел."],
     ["Отметить", "Кружок слева отмечает дело сделанным. Нажми на название — откроется само дело."],
-    ["Ещё", "Кнопка «Ещё N →» открывает остальные дела в «Планировании»."],
+    ["Перенести", "Стрелка справа от задачи открывает выбор новой даты."],
     ["Отметить день", "Засчитывает сегодняшний день в серию. Кнопка появляется, если цель идёт по шагам."],
   ],
   settings: [
@@ -1811,11 +1797,11 @@ const HELP = {
     ["Закрыть", "Крестик в углу или клавиша Esc."],
   ],
 };
-const HELP_NAMES = { road: "Дорожка", graph: "Цели", list: "Цели", plan: "Планирование", study: "Учёба", day: "Сегодня", settings: "Настройки" };
+const HELP_NAMES = { canvas:"Доска", folders:"Мои папки", overview:"Цели", tasks:"Задачи", ideas:"Идеи", projects:"Проекты", progress:"Прогресс", road: "Дорожка", graph: "Цели", list: "Цели", plan: "Планирование", study: "Учёба", day: "Сегодня", settings: "Настройки" };
 
 function helpKey() {
   if (!goalsEl.classList.contains("open")) return "road";
-  return goalsSection === "goals" ? (goalsMode === "graph" ? "graph" : "list") : goalsSection;
+  return goalsSection === "goals" ? goalsMode : goalsSection;
 }
 
 // Esc puts the hint away first. This listener is registered at load, before the ones that
@@ -1854,14 +1840,14 @@ function setupHelpButton() {
   };
   const open = () => {
     const key = helpKey();
-    const keys = [["Esc", "переключает дорожку и список целей"]];
+    const keys = [["Ctrl K","поиск"],["Ctrl N","задача"],["Ctrl I","идея"],["Esc","закрыть окно или перейти к дорожке"]];
     if (IN_DESKTOP && !PREVIEW) keys.push(["F11", "включает и выключает весь экран"]);
     card.innerHTML = `
       <div class="help-title">Как пользоваться: ${HELP_NAMES[key]}</div>
       <dl>${HELP[key].map(([name, text]) => `<dt>${name}</dt><dd>${text}</dd>`).join("")}</dl>
       <div class="help-keys">
         ${keys.map(([k, t]) => `<span><kbd>${k}</kbd> ${t}</span>`).join("")}
-        <span>Меню слева выезжает, когда подвести курсор к левому краю экрана.</span>
+        <span>На дорожке нажмите кнопку с тремя линиями или подведите курсор к левому краю.</span>
       </div>`;
     card.classList.toggle("high", !!document.querySelector(".fs-toggle"));
     card.hidden = false;
@@ -1878,6 +1864,7 @@ function setupHelpButton() {
 // start only after every script on the page (quotes, icons, goal plan) has loaded
 window.addEventListener("DOMContentLoaded", async () => {
   const data = await api.get_data();
+  if(data.settings?.theme) applyTheme(data.settings.theme);
   render(data, { scrollToCurrent: true });
   if (typeof Sync !== "undefined") Sync.start();
   setupHelpButton();
@@ -1890,25 +1877,6 @@ window.addEventListener("DOMContentLoaded", async () => {
   }
   // with a server configured, a visitor first signs in (or chooses to go on without an account)
   if (typeof Auth !== "undefined" && Auth.enabled() && !Auth.signedIn() && !Auth.skipped()) await Auth.showScreen("login");
-  // The welcome with its choice of tabs appears once a day. Later starts the same day go
-  // straight back to the tab that was open last.
-  const GREETED_KEY = "roadtogoal_greeted_on";
-  let greetedToday = false;
-  let lastTab = "";
-  try {
-    greetedToday = localStorage.getItem(GREETED_KEY) === todayISO();
-    lastTab = localStorage.getItem("roadtogoal_last_tab") || "";
-  } catch (e) {}
-  if (greetedToday) {
-    if (lastTab && lastTab !== "road") openGoals(lastTab);
-    afterStart(data);
-    return;
-  }
-  showGreetScreen((section) => {
-    try {
-      localStorage.setItem(GREETED_KEY, todayISO());
-    } catch (e) {}
-    openGoals(section);
-    afterStart(data);
-  });
+  openGoals("day");
+  if (hasPlan(data)) afterStart(data);
 });

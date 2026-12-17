@@ -5,7 +5,7 @@ const goalsEl = document.getElementById("goalsView");
 const goalsPanel = goalsEl.querySelector(".goals-panel");
 const expandedGoals = new Set();
 // the constellation is too small to read on a phone; there the list is the way in
-let goalsMode = window.matchMedia("(max-width: 700px)").matches ? "list" : "graph";
+let goalsMode = "overview";
 let goalsSection = "goals"; // "day" | "goals" | "plan" | "study" | "settings" — the nav-rail tabs
 
 // section is optional: pass it to jump straight to a tab, or omit to keep the current one
@@ -20,14 +20,16 @@ function rememberTab(name) {
 
 function openGoals(section) {
   if (!lastData) return;
+  if (navRail.classList.contains("open")) setMenu(false);
+  const changed=section!==goalsSection;
   if (section) goalsSection = section;
   rememberTab(goalsSection);
-  renderGoals();
   goalsEl.classList.add("open");
-  updateNavRail();
+  renderGoals(!changed);
 }
 
 function closeGoals() {
+  Board.leave();
   goalsEl.classList.remove("open");
   rememberTab("road");
   Graph.stop();
@@ -37,7 +39,17 @@ function closeGoals() {
 // highlights whichever nav-rail item matches what's on screen right now
 function updateNavRail() {
   const active = goalsEl.classList.contains("open") ? goalsSection : "road";
-  navRail.querySelectorAll("[data-nav]").forEach((b) => b.classList.toggle("on", b.dataset.nav === active));
+  for (const b of document.querySelectorAll("[data-nav], [data-shortcut]")) {
+    const selected = (b.dataset.nav || b.dataset.shortcut) === active;
+    if (!selected && !b.classList.contains("on") && !b.hasAttribute("aria-current")) continue;
+    b.classList.toggle("on",selected);
+    if (selected) {
+      b.setAttribute("aria-current","page");
+      const parent=b.closest("details");
+      if (parent) parent.open=true;
+    } else b.removeAttribute("aria-current");
+  }
+  if (lastData) Planner.paintFolders(active);
   // the rail dot flags work waiting in "Планирование": red once a past day was
   // left unfinished, plain sky while it's only today's list that's still open
   const dot = document.getElementById("planNavDot");
@@ -58,7 +70,7 @@ function updateNavRail() {
 navRail.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-nav]");
   if (!btn) return;
-  navRail.classList.remove("open");
+  setMenu(false);
   if (btn.dataset.nav === "settings") {
     const open = goalsEl.classList.contains("open");
     if (open && goalsSection === "settings") closeSettings();
@@ -70,55 +82,76 @@ navRail.addEventListener("click", (e) => {
   else openGoals(btn.dataset.nav);
 });
 
-/* ---------- making the hidden panel findable ---------- */
-
-// Hovering the edge is the quick way in, but nothing on screen says so. The tab
-// at the edge can also be clicked, and the panel closes when the cursor leaves.
-document.getElementById("navHandle").addEventListener("click", (e) => {
-  e.stopPropagation();
-  navRail.classList.toggle("open");
-  markRailSeen();
+const compactNav = window.matchMedia("(max-width: 700px)");
+const collapseButton = document.getElementById("navCollapse");
+function setRailCollapsed(collapsed) {
+  document.body.classList.toggle("rail-collapsed", collapsed);
+  collapseButton.setAttribute("aria-expanded", String(!collapsed));
+  collapseButton.title = collapsed ? "Развернуть меню" : "Свернуть меню";
+  collapseButton.setAttribute("aria-label", collapseButton.title);
+}
+try { setRailCollapsed(localStorage.getItem("rtg.railCollapsed")==="1"); } catch {}
+collapseButton.addEventListener("click", () => {
+  const collapsed = !document.body.classList.contains("rail-collapsed");
+  setRailCollapsed(collapsed);
+  try { localStorage.setItem("rtg.railCollapsed",collapsed?"1":"0"); } catch {}
 });
-navRail.addEventListener("mouseleave", () => navRail.classList.remove("open"));
-
-const RAIL_SEEN_KEY = "roadtogoal_rail_seen";
-const RAIL_SHOWN_KEY = "roadtogoal_rail_shown";
-const RAIL_PEEKS = 3; // how many launches may demo the panel before it gives up
-
-function railSeen() {
-  try {
-    return localStorage.getItem(RAIL_SEEN_KEY) === "1";
-  } catch {
-    return true; // no storage: just don't nag
+const menuButton = document.getElementById("navHandle");
+const navShade = document.getElementById("navShade");
+const navTree = document.getElementById("navTree");
+function setMenu(open) {
+  if (!open) openedAtEdge = false;
+  navRail.classList.toggle("open", open);
+  menuButton.setAttribute("aria-expanded", String(open));
+  menuButton.title = open ? "Закрыть меню" : "Открыть меню";
+  menuButton.setAttribute("aria-label", menuButton.title);
+  document.querySelector('[data-shortcut=menu]').setAttribute("aria-expanded", String(open));
+  navShade.hidden = !open || !compactNav.matches;
+  if (open && compactNav.matches) document.getElementById("navDismiss").focus();
+}
+compactNav.addEventListener("change",()=>setMenu(false));
+menuButton.addEventListener("click", e => {
+  setMenu(!navRail.classList.contains("open"));
+  if (!e.detail && navRail.classList.contains("open")) navTree.querySelector("[data-nav]").focus();
+});
+document.getElementById("navDismiss").addEventListener("click",()=>setMenu(false));
+navShade.addEventListener("click",()=>setMenu(false));
+navRail.addEventListener("click",e=>{
+  if(e.target.closest("[data-rt]")) setMenu(false);
+});
+// Keep the edge shortcut without moving the button out from under the pointer.
+let openedAtEdge = false;
+navRail.addEventListener("pointermove", e => {
+  if (e.pointerType === "mouse" && !e.buttons && e.clientX <= 5 && !compactNav.matches &&
+      !goalsEl.classList.contains("open") && !navRail.classList.contains("open")) {
+    setMenu(true);
+    openedAtEdge = true;
   }
+});
+navRail.addEventListener("pointerleave", () => {
+  if (openedAtEdge) setMenu(false);
+});
+document.addEventListener("pointerdown", e => {
+  if (!compactNav.matches && navRail.classList.contains("open") && !navRail.contains(e.target)) setMenu(false);
+}, true);
+for (const shortcut of document.querySelectorAll("[data-shortcut]")) {
+  const name=shortcut.dataset.shortcut;
+  if (name==="menu") {
+    shortcut.addEventListener("click",()=>setMenu(!navRail.classList.contains("open")));
+    continue;
+  }
+  const link=navTree.querySelector(`[data-nav="${name}"]`);
+  shortcut.prepend(link.querySelector("svg").cloneNode(true));
+  shortcut.addEventListener("click",()=>link.click());
 }
-
-function markRailSeen() {
-  navRail.classList.remove("unseen");
-  try {
-    localStorage.setItem(RAIL_SEEN_KEY, "1");
-  } catch {}
-}
-
-// On the first launches the panel slides out by itself for a moment: movement is
-// what makes someone notice it at all. Until it has been opened once the tab also
-// breathes softly — both stop for good as soon as the panel is used.
-function introduceRail() {
-  if (railSeen()) return;
-  navRail.classList.add("unseen");
-  let shown = 0;
-  try {
-    shown = +localStorage.getItem(RAIL_SHOWN_KEY) || 0;
-    localStorage.setItem(RAIL_SHOWN_KEY, String(shown + 1));
-  } catch {}
-  if (shown >= RAIL_PEEKS) return;
-  setTimeout(() => {
-    navRail.classList.add("peek");
-    setTimeout(() => navRail.classList.remove("peek"), 2600);
-  }, 900);
-}
-
-navRail.addEventListener("mouseenter", markRailSeen);
+window.addEventListener("keydown",e=>{
+  if(e.key==="Escape" && navRail.classList.contains("open")){
+    e.stopImmediatePropagation();
+    setMenu(false);
+    if(compactNav.matches)document.querySelector("[data-shortcut=menu]").focus();
+    else menuButton.focus();
+  }
+},true);
 
 function goalDeadlineText(g) {
   if (!g.deadline) return "";
@@ -187,6 +220,7 @@ function settingsTabs() {
   const acct = typeof Auth !== "undefined" && Auth.enabled();
   tabs.push({ id: "sync", name: acct ? "Аккаунт" : "Синхронизация", icon: '<path d="M16.5 8A6.5 6.5 0 0 0 4.4 6.2M3.5 12a6.5 6.5 0 0 0 12.1 1.8"/><path d="M4 2.8v3.7h3.7M16 17.2v-3.7h-3.7"/>' });
   tabs.push({ id: "look", name: "Внешний вид", icon: '<path d="M3 15l4-5 3 3 3-6 4 8"/><circle cx="14.5" cy="5" r="1.6"/>' });
+  tabs.push({id:"data",name:"Копии данных",icon:'<path d="M3 4h14v12H3zM6 8h8"/>'});
   tabs.push({ id: "about", name: "О приложении", icon: '<circle cx="10" cy="10" r="7"/><path d="M10 9v5M10 6.2v.1"/>' });
   return tabs;
 }
@@ -203,6 +237,8 @@ function settingsRowHtml(title, note, control) {
 }
 
 function settingsBodyHtml(tab) {
+  if (tab==="data") return Planner.backups();
+
   if (tab === "general") {
     return `<div class="set-block">
       ${settingsRowHtml("Напоминание", "Раз в день напомнит открыть приложение", reminderControl())}
@@ -294,6 +330,7 @@ function goalsMainHtml() {
       </div>
       <div class="goals-tools">
         <div class="seg">
+          <button type="button" data-act="mode" data-mode="overview">Обзор</button>
           <button type="button" data-act="mode" data-mode="graph" class="${goalsMode === "graph" ? "on" : ""}">Граф</button>
           <button type="button" data-act="mode" data-mode="list" class="${goalsMode === "list" ? "on" : ""}">Список</button>
         </div>
@@ -303,23 +340,34 @@ function goalsMainHtml() {
     ${body}`;
 }
 
-function renderGoals() {
+function renderGoals(keepScroll = true) {
   // rebuilding the panel replaces its scrollable body with a fresh element, which
   // starts at scrollTop 0 — that read as the screen "jumping to the top" on every
   // click inside it. Carry the scroll position across the rebuild.
-  const oldScroller = goalsPanel.querySelector(".an-body, .agenda-body, .goals-list");
+  const oldScroller = keepScroll && goalsPanel.querySelector(".rt-scroll, .an-body, .agenda-body, .goals-list");
   const scrollTop = oldScroller ? oldScroller.scrollTop : 0;
 
-  goalsPanel.innerHTML =
-    goalsSection === "plan" ? agendaMainHtml() : goalsSection === "study" ? studyMainHtml() : goalsSection === "day" ? dayMainHtml() : goalsSection === "settings" ? settingsPageHtml() : goalsMainHtml();
+  if (goalsSection!=="canvas") Board.leave();
+  if (goalsSection==="canvas" && Board.active()) {
+    Board.refresh();
+    updateNavRail();
+    return;
+  }
+  goalsPanel.innerHTML = Planner.page(goalsSection) ?? (
+    goalsSection === "plan" ? agendaMainHtml() : goalsSection === "study" ? studyMainHtml() : goalsSection === "day" ? dayMainHtml() : goalsSection === "settings" ? settingsPageHtml() : goalsMainHtml());
   if (goalsSection === "study") studyFit();
   addSectionBar();
+  Planner.decorate();
+  if(goalsSection==="canvas")Board.mount(goalsPanel.querySelector(".bc"));
   if (goalsSection === "goals" && goalsMode === "graph") Graph.mount(goalsPanel.querySelector(".graph"), lastData);
   else Graph.stop();
   updateNavRail();
 
-  const newScroller = goalsPanel.querySelector(".an-body, .agenda-body, .goals-list");
-  if (newScroller) newScroller.scrollTop = scrollTop;
+  // A new section already starts at zero. Avoid forcing layout just to reset it.
+  if (scrollTop) {
+    const newScroller = goalsPanel.querySelector(".rt-scroll, .an-body, .agenda-body, .goals-list");
+    if (newScroller) newScroller.scrollTop = scrollTop;
+  }
 }
 
 // the name of the tab you are in, centred and plain, so it is always clear where you are
@@ -569,7 +617,7 @@ document.addEventListener(
 );
 
 updateNavRail();
-window.addEventListener("DOMContentLoaded", introduceRail);
+
 
 /* ---------- hold the ⠿ handle and drag a goal to a new place in the list ---------- */
 

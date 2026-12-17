@@ -1,0 +1,721 @@
+/* The cards and SVG share one transformed world. Controls stay in screen space. */
+body:has(.goals-view.open .bc) :is(.day-clock, .help-btn, .fs-toggle),
+body.board-full :is(#navRail, .mobile-shortcuts) {
+  display: none !important;
+}
+body.board-full .goals-view.open {
+  inset: 0;
+}
+.bc,
+.bc-modal {
+  --panel: color-mix(in srgb, var(--surface) 96%, var(--text) 4%);
+  --stroke: rgba(var(--fg), 0.14);
+  --paper: color-mix(in srgb, var(--surface) 92%, var(--bg) 8%);
+  --shadow: 0 6px 24px #0002, 0 1px 3px #0001;
+  font: 14px/1.45 var(--font);
+  color: var(--text);
+}
+.bc {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  outline: 0;
+  background-color: color-mix(in srgb, var(--bg) 54%, var(--surface) 46%);
+  background-image: radial-gradient(circle, rgba(var(--fg), 0.15) 1px, transparent 1.15px);
+}
+.bc-world {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+}
+.bc [hidden] {
+  display: none !important;
+}
+.bc-ui,
+.bc-modal {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--stroke);
+  border-radius: 13px;
+}
+:is(.bc, .bc-modal) :is(button, input, select, textarea) {
+  color: inherit;
+  background: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+  font: inherit;
+  line-height: 1.35;
+  border-radius: 8px;
+  padding: 7px 10px;
+  min-width: 0;
+  outline-offset: 1px;
+}
+:is(.bc, .bc-modal) :is(button, select):hover {
+  background: var(--soft);
+  color: var(--accent);
+}
+:is(.bc, .bc-modal) :focus-visible {
+  outline: 2px solid var(--accent);
+}
+:is(.bc, .bc-modal) option {
+  background: var(--surface);
+  color: var(--text);
+}
+.bc-tools {
+  left: 50%;
+  transform: translateX(-50%);
+  top: 14px;
+  max-width: calc(100% - 24px);
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.bc-tools select {
+  flex: none;
+}
+.bc-zoom {
+  bottom: 15px;
+  left: 15px;
+}
+.bc-zoom [data-b="reset"] {
+  font-variant-numeric: tabular-nums;
+  width: 58px;
+  padding-inline: 0;
+}
+.bc-zoom :is([data-b="fit"], [data-b="full"]) {
+  border-left: 1px solid var(--line);
+}
+.bc-choice {
+  padding: 3px;
+  box-shadow: 0 3px 14px #0003;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.bc-choice button {
+  padding: 5px 9px;
+}
+.bc-choice small {
+  padding-left: 6px;
+}
+.bc-map {
+  right: 15px;
+  bottom: 15px;
+  width: 166px;
+  height: 104px;
+  cursor: crosshair;
+  padding: 2px;
+}
+.bc-info {
+  display: block;
+  position: absolute;
+  top: 80px;
+  right: 14px;
+  max-height: calc(100% - 216px);
+  width: 254px;
+  overflow: auto;
+  padding: 14px;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.bc-info header,
+.bc-modal header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.bc-info strong {
+  display: block;
+  margin: 4px 0 10px;
+  font-size: 17px;
+}
+.bc-info small,
+.bc-modal small {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.bc-info p {
+  margin: 4px 0 10px;
+}
+.bc-info button {
+  font-size: 13px;
+  padding: 6px 7px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.bc-info :is([data-b="chain"], [data-b="dim"]) {
+  color: var(--accent);
+  background: var(--soft);
+  margin-bottom: 5px;
+}
+.bc-info [data-b="next"] {
+  margin-top: 12px;
+  width: 100%;
+  text-align: center;
+  padding: 9px;
+}
+.bc-suggestion:not(:empty) {
+  border-top: 1px solid var(--stroke);
+  margin-top: 12px;
+  padding-top: 10px;
+}
+.bc-score {
+  display: flex;
+  gap: 10px;
+  margin: 12px 0;
+  align-items: center;
+}
+.bc-info progress,
+.bc-card progress {
+  accent-color: var(--tone, var(--accent));
+  height: 6px;
+  width: 56%;
+  vertical-align: middle;
+}
+.bc-pop {
+  display: grid;
+  align-items: stretch;
+  min-width: 175px;
+  max-width: min(300px, 92%);
+  max-height: 85%;
+  overflow: auto;
+  z-index: 8;
+}
+.bc-pop button {
+  text-align: left;
+}
+.bc-pop [data-b="delete"] {
+  color: var(--red-text);
+}
+.bc-empty {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%, -50%);
+  font-size: 16px;
+  text-align: center;
+  color: var(--text-2);
+  pointer-events: none;
+}
+.bc-rect {
+  position: absolute;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid var(--accent);
+}
+.bc-card {
+  --tone: var(--gold);
+  pointer-events: auto;
+  position: absolute;
+  cursor: grab;
+  border: 1.5px solid color-mix(in srgb, var(--tone) 28%, var(--panel));
+  background: color-mix(in srgb, var(--tone) 4%, var(--paper));
+  border-radius: 15px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+.bc-card[data-tone="goal"] {
+  --tone: var(--c-goals);
+}
+.bc-card[data-tone="project"] {
+  --tone: var(--sky);
+}
+.bc-card[data-tone="task"] {
+  --tone: var(--green);
+}
+.bc-card[data-tone="rose"] {
+  --tone: var(--red-soft);
+}
+.bc-card header {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--tone);
+  font-size: 12px;
+  font-weight: 600;
+}
+.bc-card header:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.bc-card header:has(button):before {
+  display: none;
+}
+.bc-card header span {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--text-2);
+}
+.bc-card strong {
+  font-size: 17px;
+  line-height: 1.26;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.bc-card p {
+  flex: 1;
+  overflow: hidden;
+  font-size: 14px;
+  margin: 0;
+  color: color-mix(in srgb, var(--text) 35%, var(--text-2));
+  white-space: pre-wrap;
+}
+.bc-card footer {
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: none;
+}
+.bc-card[data-card^="note-"] strong {
+  white-space: pre-wrap;
+  display: block;
+  font-weight: 450;
+}
+.bc-card[data-card^="note-"] :is(p, footer) {
+  display: none;
+}
+.bc-card.finished strong {
+  text-decoration: line-through;
+  color: var(--text-2);
+}
+.bc-card button[data-b="toggle"] {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 19px;
+  height: 19px;
+  border-radius: 6px;
+  border: 1.5px solid currentColor;
+}
+.bc-card.related {
+  border-color: var(--tone);
+}
+.bc-card.selected {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 3px;
+  z-index: 2;
+}
+.bc-card:hover {
+  z-index: 3;
+}
+.bc-card .bc-port {
+  position: absolute;
+  display: none;
+  top: calc(50% - 8px);
+  height: 16px;
+  width: 16px;
+  border: 3px solid var(--panel);
+  background: var(--accent);
+  border-radius: 50%;
+  cursor: crosshair;
+}
+.bc-port.left {
+  left: -9px;
+}
+.bc-port.right {
+  right: -9px;
+}
+.bc-card .bc-grip {
+  position: absolute;
+  display: none;
+  right: 2px;
+  bottom: 2px;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  border-right: 3px solid var(--accent);
+  border-bottom: 3px solid var(--accent);
+  border-bottom-right-radius: 10px;
+}
+.bc-card:is(:hover, .selected) .bc-port,
+.bc:not(.locked) .bc-card:is(:hover, .selected) .bc-grip {
+  display: block;
+}
+.bc.locked .bc-card {
+  cursor: pointer;
+}
+.bc.hand,
+.bc.hand .bc-card {
+  cursor: grab;
+}
+.bc.far .bc-card :is(p, footer, header span) {
+  display: none;
+}
+.bc.far .bc-card strong {
+  font-size: 24px;
+}
+.bc.far .bc-card {
+  justify-content: center;
+  box-shadow: none;
+  border-width: 3px;
+}
+.bc.tiny .bc-card {
+  background: color-mix(in srgb, var(--tone) 20%, var(--panel));
+}
+.bc.tiny .bc-card header {
+  display: none;
+}
+.bc.tiny .bc-card strong {
+  font-size: 34px;
+}
+.bc-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+.bc-lines path:not(defs path) {
+  fill: none;
+}
+.bc-lines .wire {
+  stroke: var(--text-2);
+  stroke-width: 1.6;
+  opacity: 0.73;
+}
+.bc-lines .visual .wire {
+  stroke-dasharray: 6 4;
+}
+.bc-lines .lit .wire,
+.bc-lines g[data-edge]:hover .wire,
+.bc-preview {
+  stroke: var(--accent);
+  stroke-width: 2.7;
+  opacity: 1;
+}
+.bc-lines .hit {
+  stroke: transparent;
+  stroke-width: 15;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.bc-lines text {
+  font-size: 13px;
+  fill: var(--text);
+  stroke: var(--bg);
+  stroke-width: 5;
+  paint-order: stroke;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.bc .dim {
+  opacity: 0.12;
+}
+.bc-region {
+  position: absolute;
+  border: 1.5px dashed var(--text-2);
+  border-radius: 16px;
+  background: var(--soft);
+}
+.bc-region header {
+  display: flex;
+  align-items: center;
+  padding: 3px 7px;
+  pointer-events: auto;
+  cursor: grab;
+  gap: 8px;
+}
+.bc-region strong {
+  flex: 1;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.bc-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 18px;
+  width: min(420px, 94vw);
+  max-height: 83dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.bc-modal[open] {
+  display: block;
+}
+.bc-modal::backdrop {
+  background: #03061185;
+}
+.bc-modal header {
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+.bc-modal label {
+  display: block;
+  margin: 9px 0;
+}
+.bc-modal :is(input:not([type="checkbox"]), textarea, select) {
+  width: 100%;
+  padding: 10px;
+  border-color: var(--stroke);
+  margin-top: 5px;
+  cursor: auto;
+}
+.bc-modal textarea {
+  resize: vertical;
+}
+.bc-modal input[type="checkbox"] {
+  accent-color: var(--accent);
+  margin-right: 7px;
+}
+.bc-modal footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.bc-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.bc-results button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 6px 0;
+}
+@media (max-width: 980px) {
+  .bc-tools,
+  .bc-zoom {
+    font-size: 12px;
+  }
+  .bc-tools button,
+  .bc-tools select,
+  .bc-zoom button {
+    padding: 7px;
+  }
+  .bc-map {
+    width: 128px;
+    height: 80px;
+  }
+}
+@media (max-width: 960px) {
+  .bc-info {
+    width: calc(100% - 28px);
+    top: auto;
+    bottom: 64px;
+    max-height: 154px;
+  }
+  .bc.focused .bc-map {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .bc-map {
+    width: 94px;
+    height: 56px;
+    bottom: 58px;
+    right: 8px;
+  }
+  .bc-zoom {
+    left: 8px;
+    bottom: 7px;
+  }
+  .bc-tools {
+    top: 8px;
+  }
+}
+
+.bc-card p {
+  line-height: 1.35;
+}
+.bc-card strong {
+  flex-shrink: 0;
+  max-height: calc(100% - 55px);
+}
+.bc-card[data-card^="note-"] strong {
+  max-height: calc(100% - 24px);
+}
+.bc-card header {
+  flex: none;
+}
+.bc-card footer progress {
+  margin-right: 6px;
+  max-width: 45%;
+}
+.bc-info [data-b="exit"],
+.bc-modal [data-b="close"] {
+  font-size: 19px;
+  line-height: 1;
+}
+.bc button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.bc-card[data-tone="goal"] header {
+  color: var(--tone);
+}
+.bc-choice[hidden] {
+  display: none;
+}
+.bc:focus-visible {
+  outline: none;
+}
+@media (max-width: 720px) {
+  .bc-tools {
+    flex-wrap: wrap;
+    width: calc(100% - 20px);
+    justify-content: center;
+    gap: 0;
+    overflow: visible;
+  }
+  .bc-tools button,
+  .bc-tools select {
+    font-size: 12px !important;
+    padding: 6px 7px;
+  }
+}
+
+.bc-card :is(strong, p) {
+  overflow-wrap: anywhere;
+}
+.bc-card footer {
+  font-size: 13px;
+}
+.bc-card .bc-port {
+  transform: scale(var(--port-scale, 1));
+}
+.bc-card .bc-port:hover {
+  outline: 3px solid var(--accent);
+}
+.bc-card .bc-port:is(.top, .bottom) {
+  left: calc(50% - 8px);
+}
+.bc-card .bc-port.top {
+  top: -9px;
+}
+.bc-card .bc-port.bottom {
+  top: auto;
+  bottom: -9px;
+}
+.bc-card.bc-target {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.bc-preview {
+  pointer-events: none;
+}
+.bc-frame-grip {
+  pointer-events: auto;
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  width: 22px;
+  height: 22px;
+  border: solid var(--accent);
+  border-width: 0 3px 3px 0;
+  border-radius: 0 0 14px;
+  cursor: nwse-resize;
+}
+.bc.locked .bc-frame-grip {
+  display: none;
+}
+.bc-region header {
+  font-weight: 600;
+  color: var(--text);
+}
+.bc-info,
+.bc-pop,
+.bc-modal {
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.bc-lines .hit {
+  vector-effect: non-scaling-stroke;
+}
+
+@media (max-width: 700px) and (pointer: coarse) {
+  body.board-full .goals-view.open {
+    inset: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .bc {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+  }
+  .bc-tools {
+    padding: 4px;
+    gap: 2px;
+    max-width: calc(100% - 12px);
+    width: calc(100% - 12px);
+  }
+  .bc .bc-tools :is(button, select),
+  .bc .bc-zoom button,
+  .bc .bc-choice button {
+    min-height: 38px;
+    min-width: 36px;
+    font-size: 13px !important;
+    padding: 5px 7px;
+  }
+  .bc .bc-tools select {
+    max-width: 108px;
+    padding-inline: 5px;
+  }
+  .bc .bc-zoom {
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    gap: 2px;
+  }
+  .bc-map {
+    bottom: 64px;
+  }
+  .bc-info {
+    bottom: 62px;
+    overflow-y: auto;
+    touch-action: pan-y;
+    padding-top: 0;
+    max-height: min(190px, 32dvh);
+  }
+  .bc-info header {
+    position: sticky;
+    top: 0;
+    background: var(--paper);
+    z-index: 1;
+  }
+  .bc-info [data-b="exit"] {
+    width: 40px;
+    height: 40px;
+    text-align: center;
+  }
+  .bc-info button {
+    min-height: 36px;
+  }
+  .bc-choice {
+    max-width: calc(100% - 10px);
+  }
+  .bc-card .bc-port::after,
+  .bc-grip::after {
+    content: "";
+    position: absolute;
+    inset: -9px;
+    border-radius: 50%;
+  }
+  .bc-card button[data-b="toggle"] {
+    position: relative;
+  }
+  .bc-card button[data-b="toggle"]::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+}
