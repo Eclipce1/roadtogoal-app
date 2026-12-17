@@ -1008,7 +1008,8 @@ button.agenda-text {
 }
 
 .start-tip {font-size:14px;color:var(--text-2);margin:8px 0 16px}
-.rt .start-tip button {color:var(--accent);padding:6px 0}
+.rt .start-tip a {display:inline-block;text-decoration:underline;text-underline-offset:3px}
+.rt .start-tip a, .rt .start-tip button {color:var(--accent);padding:6px 0}
 .start-tip summary {padding-block:5px}
 .start-tip p {margin:4px 0 8px;line-height:1.45}
 .sync-wrap .sync-go {min-height:38px}

@@ -9,7 +9,13 @@ const LOCAL_MODE = PREVIEW || !IN_DESKTOP;
 const START_WEB = !PREVIEW && !IN_DESKTOP && (() => {
   const request = new URLSearchParams(location.search).get("start");
   if (request === "1" || request === "0") localStorage.setItem("rtg_workspace", request);
-  return localStorage.getItem("rtg_workspace") === "1";
+  const selected = localStorage.getItem("rtg_workspace");
+  if (selected !== null) return selected === "1";
+  // A Home Screen launch may omit the query string and have its own storage.
+  const installed = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  if (!installed || localStorage.getItem("roadtogoal_local_v1") || localStorage.getItem("roadtogoal_sync")) return false;
+  localStorage.setItem("rtg_workspace", "1");
+  return true;
 })();
 // reminders and autostart are Windows features: hidden wherever the app isn't the Windows one
 if (LOCAL_MODE) document.body.classList.add("local");
@@ -59,7 +65,11 @@ function previewApi() {
   };
   const readStore = () => {
     const raw = JSON.parse(localStorage.getItem(KEY) || "null");
-    if (raw && raw.goals && raw.goals.length) return withSyncFields(raw);
+    if (raw && Array.isArray(raw.goals) && raw.goals.length) {
+      // Supply fields missing in older goals without rewriting the saved record.
+      raw.goals = raw.goals.map(goal => newGoal(goal.id, goal));
+      return withSyncFields(raw);
+    }
     if (START_WEB) return withSyncFields({
       workspace:"start-v1",fresh:true,activeGoalId:1,goals:[slot()],planner:{}
     });

@@ -199,7 +199,8 @@ const Planner = (() => {
  <button type="button" data-start-sync>Новый старт · <span data-sync-state>${Sync.statusText()}</span></button>
  <details ${!tasks().length && !goals().length && !projects().length && !ideas().length ? "open" : ""}><summary>Как начать за минуту</summary>
  <p>Запиши одно конкретное дело в поле ниже. Звёздочкой выдели до трёх главных дел.</p>
- <p>Мысли отправляй в «Идеи». Когда понадобится несколько шагов, создай проект. Вечером отметь сделанное и перенеси остальное.</p></details></div>` : ""}
+ <p>Мысли отправляй в «Идеи». Когда понадобится несколько шагов, создай проект. Вечером отметь сделанное и перенеси остальное.</p></details></div>` :
+   LOCAL_MODE && !PREVIEW ? `<div class="start-tip"><a data-open-start href="./index.html?start=1">Открыть «Новый старт» для синхронизации с ПК</a></div>` : ""}
  ${lastData.localCopy ? "<small>Отдельная локальная копия · без связи с основной папкой</small>" : ""}
  <div class="rt-meter">${bar(now.length ? (100 * done) / now.length : 0)}<b>${done} из ${now.length}</b></div>
  ${quick()}<h2>Главное <small>${main.length} / 3</small></h2>${list(main, "Выберите до трёх задач звёздочкой рядом с названием.")}
