@@ -137,9 +137,9 @@ const Habits = (() => {
       old ? "Настройки привычки" : "Новая привычка",
       `
  ${field("name", "Название", h.name, "text", 'required maxlength="120"')}
- <label>Отслеживание${select("mode", modes, h.mode)}</label>
+ <label>Отслеживание${select("mode", modes, h.mode)}</label><small class="hg-hint" aria-live="polite"></small>
  ${field("date", "Начало", day(h.start), "date", 'required min="1900-01-01"')}
- <div data-part="auto">${field("clock", "Время начала", dateTime(h.start).slice(11), "time", "required")}<small>Счётчик идёт по времени. События отмечаете вы. После паузы новая серия начинается при возобновлении.</small></div>
+ <div data-part="auto">${field("clock", "Время начала", dateTime(h.start).slice(11), "time", "required")}<small>После паузы новая серия начинается при возобновлении.</small></div>
  <div data-part="amount">${field("amount", "Цель на день", h.amount, "number", 'min="0.001" step="any" required')}</div>
  <div data-part="number">${field("unit", "Единица измерения", h.unit, "text", 'required maxlength="30"')}</div>
  <div data-part="time">Указывать в ${select("scale", { 1: "минутах", 60: "часах" }, h.scale)}</div>
@@ -223,6 +223,7 @@ const Habits = (() => {
     function update() {
       const { mode, schedule, term } = form.elements,
         a = mode.value === "auto";
+      form.querySelector(".hg-hint").textContent = HabitGuide.hints[mode.value];
       for (const block of form.querySelectorAll("[data-part]")) {
         const k = block.dataset.part;
         block.hidden = !(k === "other"
@@ -412,7 +413,7 @@ const Habits = (() => {
   function page() {
     const h = get(selected);
     if (!h)
-      return `<header><div><small>Развитие</small><h1>Привычки</h1></div>${button("new", "+ Привычка", "", "primary")}</header>
+      return `<header class="hg-head"><div><h1>Привычки</h1>${HabitGuide.link}</div>${button("new", "+ Привычка", "", "primary")}</header>${HabitGuide.invite()}
  <div class="rt-tabs">${Object.entries({
    active: "Активные",
    pause: "Пауза",
@@ -428,7 +429,7 @@ const Habits = (() => {
      .join("") || "<p>Здесь пока нет привычек.</p>"
  }`;
     const linked = h.link && Planner.all().find((x) => x.kind + "-" + x.id === h.link);
-    return `${button("back", "← Привычки")}<div class="hb-detail">
+    return `<div class="hg-top">${button("back", "← Привычки")}${HabitGuide.link}</div><div class="hb-detail">
  <header>${icon(h)}<h1>${e(h.name)}</h1>${quick(h)}</header>
  <p>${e(h.description)}</p><small>${e([linked?.text, h.direction, modes[h.mode], h.mode !== "auto" && schedules[h.schedule], h.term ? h.term + " дн." : "Бессрочно"].filter(Boolean).join(" · "))}</small>
  <h2 data-counter="${e(h.id)}">${summary(h)}</h2>

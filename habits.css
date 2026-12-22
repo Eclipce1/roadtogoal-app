@@ -128,3 +128,95 @@
 .hb-detail .rt-actions {
   margin-top: 16px;
 }
+
+/* Training examples have their own controls, separate from the record editor. */
+.rt .hg-link {
+  color: var(--accent);
+  font-size: 14px;
+  padding: 5px 0;
+}
+.hg-invite,
+.hg-card {
+  border: 1px solid var(--faint);
+  border-radius: 14px;
+  padding: 16px;
+  background: var(--soft);
+  margin: 14px 0;
+}
+.hg-invite,
+.hg-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hg-invite p {
+  font-size: 14px;
+}
+.hg-top strong,
+.hg-card output {
+  color: var(--accent);
+}
+.hg progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  accent-color: var(--accent);
+}
+.hg-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.hg-card b {
+  font-size: 17px;
+}
+.hg-card p {
+  margin: 0;
+}
+.hg-card button {
+  justify-self: start;
+  background: var(--soft);
+  border: 1px solid var(--faint);
+  color: var(--accent);
+}
+.hg-card input:not([type="checkbox"]) {
+  display: block;
+  width: 100%;
+  font-size: 16px;
+  background: var(--surface);
+  margin-top: 5px;
+  border-color: var(--faint);
+}
+.hg-card label {
+  display: block;
+  min-width: 0;
+}
+.hg button {
+  min-height: 44px;
+}
+.hg button:disabled {
+  opacity: 0.4;
+}
+.hg h2:focus {
+  outline: 0;
+}
+.hg footer {
+  margin-top: 12px;
+}
+.hb .hg-hint {
+  border-left: 2px solid var(--accent);
+  padding-left: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+@media (max-width: 540px) {
+  .rt .hg-head {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .hg-invite {
+    padding: 12px;
+  }
+}
