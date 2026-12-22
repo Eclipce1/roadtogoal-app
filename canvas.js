@@ -1304,7 +1304,7 @@ const Board = (() => {
         if (id === "note") return noteForm();
         creation = { kind: id, pt: menuPoint };
         Planner.editor({ kind: id, ...(id === "task" ? { day: todayISO() } : {}) });
-        const editor = document.querySelector(".rt-dialog");
+        const editor = document.querySelector(".rt-dialog[open]");
         editor.addEventListener(
           "close",
           () => {

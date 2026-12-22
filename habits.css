@@ -1,0 +1,130 @@
+.hb form,
+.hb form label,
+.hb form [data-part]:not([hidden]) {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.hb form {
+  gap: 15px;
+  padding-bottom: 22px;
+}
+.hb [hidden] {
+  display: none !important;
+}
+.hb form label.hb-check {
+  display: inline-flex;
+  align-items: center;
+}
+.hb form [data-part="days"]:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+}
+.hb form :is(input:not([type="checkbox"]), textarea, select) {
+  width: 100%;
+  min-height: 44px;
+  background: var(--soft);
+  border: 1px solid var(--faint);
+  border-radius: 9px;
+  color: var(--text);
+  padding: 9px;
+  font: inherit;
+  font-size: 16px;
+}
+.hb option {
+  background: var(--surface);
+}
+.hb [role="alert"] {
+  color: #e77b53;
+}
+.hb-grid,
+.hb-metrics,
+.hb-calendar {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.hb-row,
+.hb-month {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--faint);
+}
+.rt .hb-row button[data-hb="view"] {
+  flex: 1;
+  text-align: left;
+  display: block;
+  white-space: normal;
+  min-width: 0;
+  font-size: 16px;
+}
+.hb-row small,
+.hb-metrics b {
+  display: block;
+  margin-top: 4px;
+}
+.hb-detail {
+  max-width: 740px;
+  margin: 12px auto;
+}
+.hb-detail :is(header, .rt-actions) {
+  flex-wrap: wrap;
+}
+.hb-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  font-size: 13px;
+}
+.hb-metrics b {
+  font-size: 16px;
+}
+.hb-calendar {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+  margin: 14px 0;
+}
+.hb-calendar span {
+  padding: 7px 0;
+  background: var(--soft);
+  border-radius: 7px;
+}
+.hb-calendar .full {
+  background: var(--accent);
+  color: var(--bg);
+}
+.hb-calendar .some {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.hb-calendar .off {
+  opacity: 0.42;
+}
+.hb-detail progress {
+  width: 100%;
+}
+
+.hb form label {
+  margin: 0;
+}
+.hb form details > label,
+.hb form details > .hb-grid {
+  margin-top: 12px;
+}
+.hb form summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.hb form h2 {
+  margin: 0;
+}
+.hb form [role="alert"]:empty {
+  display: none;
+}
+.hb .hb-check input {
+  flex-shrink: 0;
+}
+.hb-detail .rt-actions {
+  margin-top: 16px;
+}

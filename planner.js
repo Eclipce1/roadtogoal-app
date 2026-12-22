@@ -206,6 +206,7 @@ const Planner = (() => {
  ${quick()}<h2>Главное <small>${main.length} / 3</small></h2>${list(main, "Выберите до трёх задач звёздочкой рядом с названием.")}
  <h2>Остальные задачи</h2>${list(other, now.length ? "Других дел на сегодня нет." : "Добавьте задачу выше или выберите дату в календаре.")}
  ${past.length ? `<details open><summary class="late">Просрочено · ${past.length}</summary>${list(past.slice(0, 5))}${past.length > 5 ? btn("late", "Показать все") : ""}</details>` : ""}
+ ${Habits.today()}
  ${study.length ? `<h2>Учёба и следующий шаг</h2>${study.map(myItemHtml).join("")}` : ""}
  ${myMsg ? `<small>${h(myMsg)}</small>` : ""}
  ${lastData.mode === "steps" ? `<button data-act="my-checkin">${lastData.checkins.includes(d) ? "✓ День отмечен" : "Отметить день"} · ${streakInfo(lastData.checkins).count} дн.</button>` : ""}
@@ -586,6 +587,7 @@ const Planner = (() => {
       tasks: taskPage,
       ideas: ideaPage,
       progress: progressPage,
+      habits: Habits.page,
       projects: () => portfolio(true),
       goals: goalsMode === "overview" ? () => portfolio(false) : null,
       plan: cal !== "month" ? calendar : null,
@@ -778,7 +780,7 @@ ${btn("backup", "Создать копию", "", "primary")}${btn("recover", "В
   }
   async function submit(e) {
     const form = e.target;
-    if (!form.closest(".rt")) return;
+    if (!form.closest(".rt") || form.closest(".hb")) return;
     e.preventDefault();
     if (form.dataset.busy) return;
     form.dataset.busy = "1";

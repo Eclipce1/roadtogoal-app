@@ -598,7 +598,7 @@ window.addEventListener("resize", () => {
 document.addEventListener(
   "keydown",
   (e) => {
-    if (e.key !== "Escape") return;
+    if (e.key !== "Escape" || document.querySelector("dialog.hb[open]")) return;
     const isOpen = (el) => el && el.classList.contains("open");
     if (isOpen(goalsEl)) {
       if (goalsSection === "settings" && !isOpen(confirmEl) && !document.querySelector(".remind-wrap.open")) closeSettings();
