@@ -395,7 +395,7 @@ const Board = (() => {
   function wheel(e) {
     if (e.target.closest(".bc-info,.bc-pop,.bc-tools")) return;
     e.preventDefault();
-    if (!drag) zoom(cam.k * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.035 : 0.0015)), point(e));
+    if (!drag && !pinch) zoom(cam.k * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.035 : 0.0015)), point(e));
   }
   function schedule() {
     if (!frame) frame = requestAnimationFrame(draw);
@@ -856,7 +856,9 @@ const Board = (() => {
       return;
     if (e.cancelable) e.preventDefault();
     stopAnimation();
-    cancel();
+    // Anchor a pinch at the current pan position, not at the first contact.
+    if (drag?.type === "pan") finish();
+    else cancel();
     dismiss();
     const p = fingers(e.touches);
     pinch = { anchor: toWorld(p), ratio: cam.k / p.distance };
@@ -886,10 +888,7 @@ const Board = (() => {
     const pan =
       e.button === 1 ||
       space ||
-      (e.pointerType === "touch" &&
-        !region &&
-        !e.target.closest("[data-edge]") &&
-        (!id || ((focus || mode !== "free") && !e.target.matches(".bc-port"))));
+      (e.button === 0 && !e.shiftKey && !id && !region && !e.target.closest("[data-edge]"));
     if (!pan && e.target.closest("[data-edge]")) return;
     e.preventDefault();
     stopAnimation();
@@ -929,6 +928,7 @@ const Board = (() => {
       schedule();
     }
     drag = d;
+    if (d.type === "pan") root.classList.add("bc-panning");
     if (!["move", "resize", "frame"].includes(d.type)) root.setPointerCapture(e.pointerId);
   }
   function move(e) {
@@ -994,6 +994,7 @@ const Board = (() => {
     schedule();
   }
   function finish() {
+    root.classList.remove("bc-panning");
     if (root.hasPointerCapture(drag.pointer)) root.releasePointerCapture(drag.pointer);
     drag = null;
     $(".bc-rect").hidden = true;
@@ -1017,7 +1018,7 @@ const Board = (() => {
       if (target) connect(d.source, target.id, { from: d.side, to: target.side });
     } else if (d.before) change(() => {}, d.before);
     else if (d.type === "pan" || d.type === "map") {
-      if (d.type === "pan" && !d.moved && e.pointerType === "touch") {
+      if (d.type === "pan" && !d.moved && (e.pointerType === "touch" || (!d.id && e.button === 0 && !space))) {
         selected = new Set(d.id ? [d.id] : []);
       }
       if (d.moved || d.type === "map") keepCamera();
@@ -1112,7 +1113,7 @@ const Board = (() => {
     if (locked()) return;
     const g = state.groups.find((y) => y.id === +id);
     if (!g && selected.size < 2) {
-      Planner.flash("Выделите несколько карточек рамкой или с Shift");
+      Planner.flash("Удерживайте Shift и выделите рамкой или по одной");
       return;
     }
     form(

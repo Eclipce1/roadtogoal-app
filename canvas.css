@@ -719,3 +719,6 @@ body.board-full .goals-view.open {
     inset: -8px;
   }
 }
+
+.bc {cursor:grab}
+.bc.bc-panning,.bc.bc-panning *{cursor:grabbing!important}

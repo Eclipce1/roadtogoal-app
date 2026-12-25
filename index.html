@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="style.css" />
 <link rel="stylesheet" href="planner.css" />
 <link rel="stylesheet" href="habits.css" />
+<link rel="stylesheet" href="finance.css" />
 <link rel="stylesheet" href="canvas.css" />
 </head>
 <body>
@@ -93,6 +94,9 @@
       <span>Прогресс</span>
     </button>
     </details>
+      <details class="nav-group" open><summary>Карьера и финансы</summary>
+      <button type="button" class="goals-nav-btn" data-nav="finance"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2" y="5" width="16" height="12" rx="2"/><path d="M2 7V5l12-3v3m4 5h-5v3h5"/></svg><span>Финансы</span></button>
+      </details>
       <div class="nav-folders"><button type="button" class="goals-nav-btn" data-nav="folders"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span>Мои папки</span></button><button type="button" data-rt="newFolder" title="Создать папку" aria-label="Создать папку">+</button></div>
       <div id="folderLinks"></div>
       <button type="button" class="goals-nav-btn nav-settings" data-nav="settings" title="Настройки">
@@ -130,6 +134,7 @@
         <span id="progressText" class="progress-count"><b>0</b>из 0</span>
       </div>
       <div id="goalDeadline" class="meta-row"></div>
+      <div id="fin-road" hidden></div>
     </div>
   </header>
 
@@ -208,6 +213,8 @@
   <script src="day.js"></script>
   <script src="planning.js"></script>
   <script src="habit-stats.js"></script>
+  <script src="ledger.js"></script>
+  <script src="finance.js"></script>
   <script src="planner.js"></script>
   <script src="habit-guide.js"></script>
   <script src="habits.js"></script>

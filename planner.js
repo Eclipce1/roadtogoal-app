@@ -211,7 +211,7 @@ const Planner = (() => {
  ${myMsg ? `<small>${h(myMsg)}</small>` : ""}
  ${lastData.mode === "steps" ? `<button data-act="my-checkin">${lastData.checkins.includes(d) ? "✓ День отмечен" : "Отметить день"} · ${streakInfo(lastData.checkins).count} дн.</button>` : ""}
  ${past.some((t) => t.day && t.day < d) ? '<button data-act="my-clear">В корзину все незавершённые дела прошлых дней</button>' : ""}
- </div><aside><h2>Ближайшие сроки</h2>${dueItems().slice(0, 5).map(dueRow).join("") || empty("Сроков пока нет")}
+ </div><aside>${Finance.today()}<h2>Ближайшие сроки</h2>${dueItems().slice(0, 5).map(dueRow).join("") || empty("Сроков пока нет")}
  <h2>Активные цели</h2>${active.map(summary).join("") || empty("Создайте цель для следующего шага")}${btn("greet", "Цитата дня")}</aside></div>`
     );
   }
@@ -588,6 +588,7 @@ const Planner = (() => {
       ideas: ideaPage,
       progress: progressPage,
       habits: Habits.page,
+      finance: Finance.page,
       projects: () => portfolio(true),
       goals: goalsMode === "overview" ? () => portfolio(false) : null,
       plan: cal !== "month" ? calendar : null,
@@ -780,7 +781,7 @@ ${btn("backup", "Создать копию", "", "primary")}${btn("recover", "В
   }
   async function submit(e) {
     const form = e.target;
-    if (!form.closest(".rt") || form.closest(".hb")) return;
+    if (!form.closest(".rt") || form.closest(".hb,.fn-modal")) return;
     e.preventDefault();
     if (form.dataset.busy) return;
     form.dataset.busy = "1";

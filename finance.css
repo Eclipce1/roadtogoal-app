@@ -1,0 +1,205 @@
+.fn {
+  font-variant-numeric: tabular-nums;
+}
+.fn header,
+.fn-line,
+.fn-period,
+.fn-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+.fn header,
+.fn-line {
+  flex-wrap: wrap;
+}
+.fn-line {
+  margin-top: 22px;
+}
+.rt .fn button[data-fin="help"] {
+  color: var(--accent);
+  padding: 4px 0;
+  font-size: 14px;
+}
+.fn-period {
+  display: grid;
+  grid-template-columns: 32px 86px 100px 32px 112px;
+  align-items: end;
+  justify-content: start;
+  margin: 20px 0;
+}
+.fn-period button {
+  font-size: 21px;
+  padding: 4px;
+  min-height: 44px;
+}
+.fn label,
+.fn-modal label,
+.fn-modal form {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.fn-modal form {
+  gap: 14px;
+  padding-bottom: 15px;
+}
+.fn-modal .fn-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fn-modal [hidden] {
+  display: none;
+}
+.fn-modal [role="alert"] {
+  color: var(--accent);
+}
+.fn-modal [role="alert"]:empty {
+  display: none;
+}
+.rt :is(.fn, .fn-modal) :is(input:not([type="checkbox"]), textarea, select) {
+  width: 100%;
+  border: 1px solid var(--faint);
+  background: var(--soft);
+  min-height: 44px;
+  font-size: 16px;
+  color: var(--text);
+  padding: 8px;
+}
+.fn-pair + .fn-pair {
+  margin-top: 12px;
+}
+.fn-pair,
+.fn-summary,
+.fn-numbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.fn-summary {
+  grid-template-columns: 1fr 2fr;
+  border-block: 1px solid var(--faint);
+  margin: 18px 0 8px;
+  padding: 22px 0;
+  align-items: center;
+}
+.fn-numbers {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.fn :is(b, small),
+.fn-widget :is(strong, small) {
+  display: block;
+}
+.fn-summary h2 {
+  color: var(--accent);
+  font-size: 27px;
+  margin: 6px 0;
+}
+.fn-summary button {
+  padding-left: 0;
+}
+.fn-summary progress,
+.fn-widget progress,
+.fn-stage progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.rt .fn-row {
+  width: 100%;
+  border-radius: 0;
+  text-align: left;
+  padding: 14px 0;
+  white-space: normal;
+  border-bottom: 1px solid var(--faint);
+}
+.fn-row b {
+  text-align: right;
+  font-size: 15px;
+}
+.fn-stage {
+  margin-bottom: 14px;
+}
+.fn-chart {
+  display: grid;
+  grid-template-columns: 56px repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: center;
+  padding: 5px 0;
+}
+.fn-chart.chosen {
+  background: var(--soft);
+  border-radius: 10px;
+}
+.fn-chart .fn-amount {
+  position: relative;
+  padding-bottom: 9px;
+}
+.fn-chart i {
+  display: block;
+  position: absolute;
+  bottom: 0;
+  height: 5px;
+  border-radius: 4px;
+}
+.fn-chart .planned {
+  background: var(--text-2);
+}
+.fn-chart .actual {
+  background: var(--accent);
+}
+.rt .fn-widget {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  border-left: 2px solid var(--accent);
+  padding-left: 14px;
+  border-radius: 0;
+  width: 100%;
+  margin-top: 20px;
+}
+#fin-road:not([hidden]) {
+  display: flex;
+  max-width: 100%;
+  overflow: auto;
+  gap: 6px;
+  flex-shrink: 0;
+}
+#fin-road button {
+  font: inherit;
+  color: var(--accent);
+  background: transparent;
+  padding: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+@media (max-width: 780px) {
+  .fn-summary {
+    grid-template-columns: 1fr;
+  }
+  .fn-numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fn-period {
+    gap: 4px;
+    grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1.12fr) 26px minmax(0, 1.2fr);
+  }
+  .rt .fn .fn-period :is(input, select) {
+    padding-inline: 3px;
+  }
+  .fn-chart {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .fn-chart button {
+    padding-inline: 5px;
+  }
+  .fn-row b {
+    max-width: 46%;
+  }
+  .fn-pair {
+    gap: 9px;
+  }
+}

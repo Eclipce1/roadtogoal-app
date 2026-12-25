@@ -215,6 +215,12 @@ const Sync = (() => {
     out.planner = {...local.planner};
     for (const [key,x] of Object.entries(remote.planner || {})) {
       const mine=out.planner[key];
+      // Finance entries have independent IDs. A stale offline edit cannot
+      // resurrect a removed transaction or milestone.
+      if(mine && (x.kind==="finTx" || x.kind==="finGoal") && !!mine.deleted!==!!x.deleted) {
+        out.planner[key]=mine.deleted ? mine : clone(x);
+        continue;
+      }
       out.planner[key] = mine && key==="canvas-main" ? mergeBoard(mine,x) :
         mine ? pickNewer(mine,x,y=>y.updatedAt) : clone(x);
     }

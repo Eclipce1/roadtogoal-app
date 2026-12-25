@@ -1,6 +1,6 @@
 // Keeps the app opening with no connection. Network first, so a new version
 // always wins when there is a connection; the cache is only the fallback.
-const CACHE = "roadtogoal-shell-v17";
+const CACHE = "roadtogoal-shell-v18";
 const SHELL = [
   "./",
   "./index.html",
@@ -17,6 +17,7 @@ const SHELL = [
   "./icons.js",
   "./app.js",
   "./goalplan.js",
+  "./ledger.js","./finance.js","./finance.css",
   "./habit.js","./habit-stats.js","./habit-guide.js","./habits.js","./habits.css",
   "./stepcard.js",
   "./graph.js",

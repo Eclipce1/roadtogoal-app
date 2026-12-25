@@ -258,7 +258,7 @@ function settingsBodyHtml(tab) {
         <span class="look-name">${name}</span>
         <span class="look-note">${note}</span>
       </button>`;
-    return `<div class="set-block"><div class="settings-row"><div class="settings-text"><div class="settings-name">Дорожка к цели</div><div class="settings-note">Как выглядит путь на главном экране</div></div></div>
+    return `<div class="set-block">${Finance.setting()}<div class="settings-row"><div class="settings-text"><div class="settings-name">Дорожка к цели</div><div class="settings-note">Как выглядит путь на главном экране</div></div></div>
       <div class="look-choices">
         ${card("road", "Дорога", "Извилистая линия, по которой идёшь шаг за шагом", ROAD_PREVIEW)}
         ${card("stairs", "Лестница", "Человечек поднимается на ступеньку с каждым выполненным шагом", STAIRS_PREVIEW)}
@@ -598,7 +598,7 @@ window.addEventListener("resize", () => {
 document.addEventListener(
   "keydown",
   (e) => {
-    if (e.key !== "Escape" || document.querySelector("dialog.hb[open]")) return;
+    if (e.key !== "Escape" || document.querySelector("dialog.hb[open],dialog.fn-modal[open]")) return;
     const isOpen = (el) => el && el.classList.contains("open");
     if (isOpen(goalsEl)) {
       if (goalsSection === "settings" && !isOpen(confirmEl) && !document.querySelector(".remind-wrap.open")) closeSettings();
